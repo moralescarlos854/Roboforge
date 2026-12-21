@@ -1,13 +1,13 @@
-// Nombre de la memoria caché (si algún día actualizas el juego, cambia v1 a v2)
-const CACHE_NAME = "roboforge-v1";
+// Nombre de la memoria caché (actualizado a v2 para forzar la instalación)
+const CACHE_NAME = "roboforge-v2";
 
 // Archivos que se guardarán en el teléfono para jugar sin internet
 const FILES_TO_CACHE = [
   "./",
   "./index.html",
   "./manifest.json",
-  "./icon-192.png",
-  "./icon-512.png"
+  "./icon-192.png.jpeg",
+  "./icon-512.png.jpeg"
 ];
 
 // Evento de instalación: guarda los archivos en el caché

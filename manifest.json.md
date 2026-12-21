@@ -3,6 +3,7 @@
   "short_name": "ROBOFORGE",
   "description": "Juego de robots para correr, pelear, armar piezas y jugar sin internet.",
   "start_url": "./index.html",
+  "scope": "./",
   "display": "fullscreen",
   "orientation": "portrait",
   "background_color": "#070b14",
@@ -12,13 +13,13 @@
       "src": "icon-192.png.jpeg",
       "sizes": "192x192",
       "type": "image/jpeg",
-      "purpose": "any maskable"
+      "purpose": "any"
     },
     {
       "src": "icon-512.png.jpeg",
       "sizes": "512x512",
       "type": "image/jpeg",
-      "purpose": "any maskable"
+      "purpose": "any"
     }
   ]
 }

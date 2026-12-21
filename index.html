@@ -1,0 +1,3762 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b1120" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="manifest" href="manifest.json" />
+  <title>ROBOFORGE: Corre y Pelea</title>
+  <style>
+    /* Reset y base 100% offline */
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+    }
+
+    :root {
+      --bg-dark: #070b14;
+      --panel-bg: rgba(15, 23, 42, 0.92);
+      --panel-border: #334155;
+      --accent-cyan: #06b6d4;
+      --accent-cyan-glow: rgba(6, 182, 212, 0.45);
+      --accent-gold: #f59e0b;
+      --accent-gold-glow: rgba(245, 158, 11, 0.45);
+      --accent-green: #10b981;
+      --accent-red: #ef4444;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Ubuntu, sans-serif;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg-dark);
+      color: var(--text-main);
+      font-family: var(--font-sans);
+    }
+
+    /* Contenedor principal a pantalla completa */
+    #app {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #070b14;
+    }
+
+    /* Canvas del juego */
+    #gameCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Pantallas superpuestas (Menú, Taller, Pausa, Game Over) */
+    .screen {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+      z-index: 20;
+      background: radial-gradient(circle at 50% 20%, rgba(14, 165, 233, 0.16), rgba(7, 11, 20, 0.92) 70%);
+      backdrop-filter: blur(4px);
+      overflow-y: auto;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Logo metálico futurista */
+    .logo-wrap {
+      text-align: center;
+      margin-bottom: 14px;
+    }
+
+    .logo-title {
+      font-size: clamp(2rem, 8vw, 3.8rem);
+      font-weight: 900;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      background: linear-gradient(180deg, #f8fafc 0%, #cbd5e1 45%, #38bdf8 55%, #0284c7 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 4px 12px rgba(6, 182, 212, 0.45));
+      line-height: 1.05;
+    }
+
+    .logo-sub {
+      display: inline-block;
+      margin-top: 4px;
+      padding: 3px 12px;
+      border-radius: 999px;
+      font-size: clamp(0.75rem, 2.5vw, 0.95rem);
+      font-weight: 800;
+      letter-spacing: 0.18em;
+      color: #fef3c7;
+      background: linear-gradient(90deg, #b45309, #f59e0b, #b45309);
+      box-shadow: 0 2px 10px var(--accent-gold-glow);
+      text-transform: uppercase;
+    }
+
+    /* Tarjeta metálica reutilizable */
+    .card {
+      width: 100%;
+      max-width: 560px;
+      background: var(--panel-bg);
+      border: 2px solid var(--panel-border);
+      border-radius: 20px;
+      padding: 14px;
+      box-shadow: 0 12px 35px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    }
+
+    /* Barra superior de recursos en menús */
+    .top-bar {
+      position: absolute;
+      top: max(10px, env(safe-area-inset-top));
+      left: max(10px, env(safe-area-inset-left));
+      right: max(10px, env(safe-area-inset-right));
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      z-index: 30;
+      pointer-events: none;
+    }
+
+    .top-bar > * {
+      pointer-events: auto;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid #475569;
+      font-weight: 800;
+      font-size: 0.9rem;
+      color: #f8fafc;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.4);
+    }
+
+    .pill-gold {
+      border-color: #f59e0b;
+      color: #fde68a;
+    }
+
+    .icon-btn {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      border: 1px solid #475569;
+      background: rgba(15, 23, 42, 0.9);
+      color: #f8fafc;
+      font-size: 1.2rem;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.4);
+      transition: transform 0.1s, border-color 0.2s;
+    }
+
+    .icon-btn:active {
+      transform: scale(0.92);
+    }
+
+    /* Selector de edades / dificultad */
+    .diff-label {
+      font-size: 0.8rem;
+      font-weight: 800;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+      text-align: center;
+    }
+
+    .diff-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .diff-btn {
+      position: relative;
+      padding: 10px 6px;
+      border-radius: 14px;
+      border: 2px solid #334155;
+      background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+      color: #e2e8f0;
+      cursor: pointer;
+      text-align: center;
+      transition: transform 0.12s, border-color 0.2s, box-shadow 0.2s;
+    }
+
+    .diff-btn:active {
+      transform: scale(0.96);
+    }
+
+    .diff-btn .age {
+      display: block;
+      font-size: clamp(0.85rem, 2.8vw, 1.05rem);
+      font-weight: 900;
+      margin-bottom: 2px;
+    }
+
+    .diff-btn .tag {
+      display: inline-block;
+      font-size: 0.7rem;
+      font-weight: 800;
+      padding: 2px 6px;
+      border-radius: 6px;
+      text-transform: uppercase;
+      margin-bottom: 4px;
+    }
+
+    .diff-btn .desc {
+      display: block;
+      font-size: 0.65rem;
+      color: #94a3b8;
+      line-height: 1.2;
+    }
+
+    .diff-btn[data-diff="easy"].active {
+      border-color: #10b981;
+      background: linear-gradient(180deg, rgba(16, 185, 129, 0.25), #0f172a);
+      box-shadow: 0 0 16px rgba(16, 185, 129, 0.35);
+    }
+    .diff-btn[data-diff="easy"] .tag { background: rgba(16, 185, 129, 0.2); color: #6ee7b7; }
+
+    .diff-btn[data-diff="normal"].active {
+      border-color: #06b6d4;
+      background: linear-gradient(180deg, rgba(6, 182, 212, 0.25), #0f172a);
+      box-shadow: 0 0 16px rgba(6, 182, 212, 0.35);
+    }
+    .diff-btn[data-diff="normal"] .tag { background: rgba(6, 182, 212, 0.2); color: #67e8f9; }
+
+    .diff-btn[data-diff="hard"].active {
+      border-color: #ef4444;
+      background: linear-gradient(180deg, rgba(239, 68, 68, 0.25), #0f172a);
+      box-shadow: 0 0 16px rgba(239, 68, 68, 0.35);
+    }
+    .diff-btn[data-diff="hard"] .tag { background: rgba(239, 68, 68, 0.2); color: #fca5a5; }
+
+    /* Botones principales */
+    .btn-row {
+      display: grid;
+      grid-template-columns: 1.3fr 1fr;
+      gap: 10px;
+    }
+
+    .btn {
+      padding: 14px 16px;
+      border-radius: 14px;
+      border: 2px solid transparent;
+      font-size: clamp(0.95rem, 3.2vw, 1.15rem);
+      font-weight: 900;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: transform 0.1s, filter 0.15s;
+    }
+
+    .btn:active {
+      transform: scale(0.96);
+    }
+
+    .btn-play {
+      background: linear-gradient(180deg, #22d3ee 0%, #0284c7 100%);
+      border-color: #bae6fd;
+      color: #082f49;
+      box-shadow: 0 6px 20px var(--accent-cyan-glow), inset 0 2px 0 rgba(255, 255, 255, 0.5);
+    }
+
+    .btn-workshop {
+      background: linear-gradient(180deg, #fbbf24 0%, #d97706 100%);
+      border-color: #fef3c7;
+      color: #451a03;
+      box-shadow: 0 6px 20px var(--accent-gold-glow), inset 0 2px 0 rgba(255, 255, 255, 0.45);
+    }
+
+    .btn-secondary {
+      background: linear-gradient(180deg, #334155 0%, #1e293b 100%);
+      border-color: #64748b;
+      color: #f8fafc;
+    }
+
+    .btn-danger {
+      background: linear-gradient(180deg, #f87171 0%, #dc2626 100%);
+      border-color: #fecaca;
+      color: #fff;
+    }
+
+    .menu-stats {
+      display: flex;
+      justify-content: space-around;
+      margin-top: 12px;
+      padding-top: 10px;
+      border-top: 1px solid #334155;
+      font-size: 0.85rem;
+      color: #cbd5e1;
+      font-weight: 700;
+    }
+
+    .controls-hint {
+      margin-top: 8px;
+      text-align: center;
+      font-size: 0.72rem;
+      color: #94a3b8;
+    }
+
+    /* TALLER DE ROBOTS */
+    .workshop-card {
+      max-width: 720px;
+      max-height: calc(100vh - 76px);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      overflow: hidden;
+      padding: 12px;
+    }
+
+    .workshop-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .workshop-title {
+      font-size: 1.15rem;
+      font-weight: 900;
+      letter-spacing: 0.05em;
+      color: #fde68a;
+    }
+
+    .workshop-body {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+
+    @media (min-width: 640px) {
+      .workshop-body {
+        grid-template-columns: 230px 1fr;
+      }
+    }
+
+    .preview-box {
+      background: radial-gradient(circle at 50% 60%, #1e293b 0%, #090d16 100%);
+      border: 2px solid #334155;
+      border-radius: 16px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    #previewCanvas {
+      width: 100%;
+      max-width: 210px;
+      height: 150px;
+      border-radius: 10px;
+      background: linear-gradient(180deg, rgba(14, 165, 233, 0.08), rgba(15, 23, 42, 0.6));
+      border: 1px solid rgba(56, 189, 248, 0.25);
+    }
+
+    .color-row {
+      display: flex;
+      gap: 8px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    .color-swatch {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      border: 2px solid #475569;
+      cursor: pointer;
+      transition: transform 0.12s, border-color 0.15s;
+    }
+
+    .color-swatch.active {
+      border-color: #fff;
+      transform: scale(1.18);
+      box-shadow: 0 0 10px rgba(255, 255, 255, 0.7);
+    }
+
+    .stats-mini {
+      width: 100%;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      font-size: 0.75rem;
+    }
+
+    .stat-chip {
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 4px 6px;
+      display: flex;
+      justify-content: space-between;
+      font-weight: 700;
+    }
+
+    .stat-chip span:last-child {
+      color: #38bdf8;
+    }
+
+    .parts-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .cat-tabs {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+    }
+
+    .cat-tab {
+      padding: 8px 4px;
+      border-radius: 10px;
+      border: 1px solid #334155;
+      background: #0f172a;
+      color: #94a3b8;
+      font-size: 0.75rem;
+      font-weight: 800;
+      cursor: pointer;
+      text-align: center;
+    }
+
+    .cat-tab.active {
+      background: linear-gradient(180deg, #0284c7, #0369a1);
+      border-color: #7dd3fc;
+      color: #fff;
+    }
+
+    .parts-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    .part-card {
+      background: linear-gradient(180deg, #1e293b, #0f172a);
+      border: 2px solid #334155;
+      border-radius: 12px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      cursor: pointer;
+      transition: transform 0.1s, border-color 0.15s;
+    }
+
+    .part-card:active {
+      transform: scale(0.97);
+    }
+
+    .part-card.equipped {
+      border-color: #10b981;
+      box-shadow: 0 0 12px rgba(16, 185, 129, 0.3);
+    }
+
+    .part-card.locked {
+      border-color: #475569;
+    }
+
+    .part-name {
+      font-size: 0.85rem;
+      font-weight: 900;
+      color: #f8fafc;
+    }
+
+    .part-desc {
+      font-size: 0.7rem;
+      color: #94a3b8;
+      line-height: 1.25;
+      flex: 1;
+    }
+
+    .part-action {
+      margin-top: 4px;
+      padding: 5px 8px;
+      border-radius: 8px;
+      font-size: 0.75rem;
+      font-weight: 900;
+      text-align: center;
+      text-transform: uppercase;
+    }
+
+    .part-action.equip { background: #334155; color: #f8fafc; }
+    .part-action.equipped { background: #059669; color: #ecfdf5; }
+    .part-action.buy { background: linear-gradient(180deg, #f59e0b, #b45309); color: #fff; }
+    .part-action.cant-buy { background: #1e293b; color: #64748b; border: 1px solid #334155; }
+
+    /* CENTRO DE MINIJUEGOS */
+    .arcade-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    .arcade-card {
+      background: linear-gradient(180deg, #1e293b, #0f172a);
+      border: 2px solid #334155;
+      border-radius: 16px;
+      padding: 14px 10px;
+      text-align: center;
+      cursor: pointer;
+      transition: transform 0.12s, border-color 0.2s;
+    }
+
+    .arcade-card:active {
+      transform: scale(0.96);
+    }
+
+    .arcade-card:hover {
+      border-color: #38bdf8;
+    }
+
+    .mem-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin: 12px 0;
+    }
+
+    .mem-card {
+      aspect-ratio: 1;
+      border-radius: 12px;
+      border: 2px solid #475569;
+      background: linear-gradient(180deg, #1e293b, #0f172a);
+      color: #fff;
+      font-size: clamp(1.5rem, 6vw, 2.2rem);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: transform 0.12s, background 0.2s, border-color 0.2s;
+    }
+
+    .mem-card.flipped {
+      background: linear-gradient(180deg, #0284c7, #0369a1);
+      border-color: #7dd3fc;
+    }
+
+    .mem-card.matched {
+      background: linear-gradient(180deg, #10b981, #047857);
+      border-color: #6ee7b7;
+      transform: scale(0.95);
+    }
+
+    #catchArena {
+      position: relative;
+      width: 100%;
+      height: 280px;
+      border-radius: 16px;
+      background: radial-gradient(circle at 50% 30%, #1e293b, #090d16);
+      border: 2px solid #334155;
+      overflow: hidden;
+      margin: 10px 0;
+    }
+
+    .catch-item {
+      position: absolute;
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.7rem;
+      cursor: pointer;
+      user-select: none;
+      background: rgba(15, 23, 42, 0.75);
+      border: 2px solid rgba(255, 255, 255, 0.35);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+    }
+
+    /* Estilos Secuencia Neón (Simón Dice) */
+    .simon-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      margin: 14px auto;
+      max-width: 260px;
+    }
+
+    .simon-pad {
+      aspect-ratio: 1;
+      border-radius: 18px;
+      border: 3px solid rgba(255, 255, 255, 0.25);
+      cursor: pointer;
+      font-size: 2rem;
+      opacity: 0.7;
+      transition: transform 0.1s, opacity 0.12s, box-shadow 0.12s;
+    }
+
+    .simon-pad.active, .simon-pad:active {
+      opacity: 1;
+      transform: scale(0.95);
+      border-color: #fff;
+      box-shadow: 0 0 24px currentColor;
+    }
+
+    .simon-0 { background: #ef4444; color: #fca5a5; }
+    .simon-1 { background: #3b82f6; color: #93c5fd; }
+    .simon-2 { background: #10b981; color: #6ee7b7; }
+    .simon-3 { background: #f59e0b; color: #fde68a; }
+
+    /* Estilos Reto Matemático */
+    .math-q {
+      font-size: 2.2rem;
+      font-weight: 900;
+      color: #fde68a;
+      margin: 14px 0;
+      padding: 14px;
+      border-radius: 14px;
+      background: #0f172a;
+      border: 2px solid #334155;
+    }
+
+    .math-opts {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .math-btn {
+      padding: 14px;
+      border-radius: 12px;
+      border: 2px solid #475569;
+      background: linear-gradient(180deg, #1e293b, #0f172a);
+      color: #f8fafc;
+      font-size: 1.4rem;
+      font-weight: 900;
+      cursor: pointer;
+    }
+
+    .math-btn:active {
+      transform: scale(0.95);
+    }
+
+    /* Estilos Pelea Robot 1v1 */
+    .fight-arena {
+      display: flex;
+      justify-content: space-around;
+      align-items: center;
+      padding: 14px 8px;
+      background: radial-gradient(circle at 50% 60%, #1e293b, #090d16);
+      border: 2px solid #334155;
+      border-radius: 16px;
+      margin: 10px 0;
+    }
+
+    .fighter-box {
+      text-align: center;
+      width: 44%;
+    }
+
+    .fighter-emoji {
+      font-size: 3rem;
+      display: inline-block;
+      transition: transform 0.15s;
+    }
+
+    .fighter-hp-bg {
+      height: 12px;
+      background: #0f172a;
+      border: 1px solid #475569;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 6px;
+    }
+
+    .fighter-hp-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #10b981, #22d3ee);
+      transition: width 0.2s;
+    }
+
+    .fighter-hp-fill.enemy {
+      background: linear-gradient(90deg, #ef4444, #fb923c);
+    }
+
+    .fight-actions {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    /* Estilos Carrera Robot 3 Carriles */
+    #raceCanvas {
+      width: 100%;
+      height: 260px;
+      border-radius: 14px;
+      background: #0f172a;
+      border: 2px solid #334155;
+      display: block;
+      margin: 10px 0;
+    }
+
+    .race-controls {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    /* Estilos Golpea al Dron */
+    .whack-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin: 12px 0;
+    }
+
+    .whack-hole {
+      aspect-ratio: 1;
+      border-radius: 14px;
+      border: 2px solid #334155;
+      background: radial-gradient(circle, #1e293b 40%, #090d16 100%);
+      font-size: 2rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .whack-hole.active {
+      border-color: #f59e0b;
+      background: radial-gradient(circle, rgba(245, 158, 11, 0.25), #0f172a);
+    }
+
+    /* Estilos Colores Rápidos */
+    .color-prompt {
+      font-size: 2rem;
+      font-weight: 900;
+      padding: 16px;
+      border-radius: 14px;
+      background: #0f172a;
+      border: 2px solid #334155;
+      margin: 12px 0;
+    }
+
+    .color-btns {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+
+    /* HUD dentro de la partida */
+    #hud {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 15;
+    }
+
+    .hud-top {
+      position: absolute;
+      top: max(8px, env(safe-area-inset-top));
+      left: max(10px, env(safe-area-inset-left));
+      right: max(10px, env(safe-area-inset-right));
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+    }
+
+    .hud-bars {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      width: min(46vw, 220px);
+    }
+
+    .bar-wrap {
+      position: relative;
+      height: 16px;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1.5px solid #475569;
+      border-radius: 999px;
+      overflow: hidden;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+    }
+
+    .bar-fill {
+      height: 100%;
+      width: 100%;
+      transition: width 0.12s linear;
+    }
+
+    .bar-hp {
+      background: linear-gradient(90deg, #ef4444, #f59e0b 50%, #10b981);
+    }
+
+    .bar-nitro {
+      background: linear-gradient(90deg, #0284c7, #22d3ee, #a5f3fc);
+    }
+
+    .bar-text {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.68rem;
+      font-weight: 900;
+      text-shadow: 0 1px 2px #000;
+      letter-spacing: 0.04em;
+    }
+
+    .hud-center {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .hud-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      pointer-events: auto;
+    }
+
+    /* Barra de Jefe Final */
+    #bossBarWrap {
+      position: absolute;
+      top: max(56px, calc(env(safe-area-inset-top) + 48px));
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(76vw, 380px);
+      background: rgba(15, 23, 42, 0.9);
+      border: 2px solid #ef4444;
+      border-radius: 12px;
+      padding: 4px 8px 6px;
+      box-shadow: 0 0 18px rgba(239, 68, 68, 0.45);
+    }
+
+    .boss-label {
+      font-size: 0.7rem;
+      font-weight: 900;
+      text-align: center;
+      color: #fca5a5;
+      letter-spacing: 0.1em;
+      margin-bottom: 3px;
+    }
+
+    .boss-bar-bg {
+      height: 12px;
+      background: #1e293b;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    #bossBarFill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #991b1b, #ef4444, #fb923c);
+      transition: width 0.1s linear;
+    }
+
+    /* Controles táctiles grandes en las esquinas inferiores */
+    .touch-controls {
+      position: absolute;
+      bottom: max(14px, env(safe-area-inset-bottom));
+      left: max(14px, env(safe-area-inset-left));
+      right: max(14px, env(safe-area-inset-right));
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      pointer-events: none;
+    }
+
+    .touch-cluster {
+      display: flex;
+      align-items: flex-end;
+      gap: 12px;
+      pointer-events: auto;
+    }
+
+    .touch-btn {
+      width: clamp(74px, 20vw, 96px);
+      height: clamp(74px, 20vw, 96px);
+      border-radius: 50%;
+      border: 3px solid rgba(255, 255, 255, 0.45);
+      color: #fff;
+      font-weight: 900;
+      font-size: clamp(0.75rem, 2.5vw, 0.9rem);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      cursor: pointer;
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45), inset 0 2px 0 rgba(255, 255, 255, 0.35);
+      opacity: 0.88;
+      transition: transform 0.08s, opacity 0.1s;
+    }
+
+    .touch-btn .ico {
+      font-size: clamp(1.5rem, 5vw, 2rem);
+      line-height: 1;
+    }
+
+    .touch-btn:active, .touch-btn.pressed {
+      transform: scale(0.92);
+      opacity: 1;
+    }
+
+    #btnJump {
+      background: radial-gradient(circle at 30% 30%, #38bdf8, #0369a1);
+    }
+
+    #btnShoot {
+      background: radial-gradient(circle at 30% 30%, #fb923c, #c2410c);
+    }
+
+    #btnNitro {
+      width: clamp(60px, 16vw, 76px);
+      height: clamp(60px, 16vw, 76px);
+      background: radial-gradient(circle at 30% 30%, #475569, #1e293b);
+      border-color: #64748b;
+      opacity: 0.65;
+    }
+
+    #btnNitro.ready {
+      background: radial-gradient(circle at 30% 30%, #22d3ee, #0284c7);
+      border-color: #cffafe;
+      opacity: 0.95;
+      box-shadow: 0 0 22px rgba(34, 211, 238, 0.75);
+      animation: pulseNitro 1s infinite alternate;
+    }
+
+    @keyframes pulseNitro {
+      from { transform: scale(1); }
+      to { transform: scale(1.06); }
+    }
+
+    /* Banner de aviso de Jefe / Nivel */
+    #toastBanner {
+      position: absolute;
+      top: 26%;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 10px 24px;
+      border-radius: 999px;
+      font-size: clamp(1rem, 4vw, 1.5rem);
+      font-weight: 900;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      background: rgba(15, 23, 42, 0.92);
+      border: 2px solid #22d3ee;
+      color: #e0f2fe;
+      box-shadow: 0 0 24px rgba(34, 211, 238, 0.5);
+      pointer-events: none;
+      z-index: 25;
+      white-space: nowrap;
+    }
+
+    /* Modal Game Over / Pausa */
+    .result-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin: 12px 0 16px;
+    }
+
+    .result-box {
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 10px;
+      text-align: center;
+    }
+
+    .result-box .lbl {
+      font-size: 0.72rem;
+      color: #94a3b8;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+
+    .result-box .val {
+      font-size: 1.35rem;
+      font-weight: 900;
+      color: #f8fafc;
+      margin-top: 2px;
+    }
+
+    .result-box .val.gold { color: #fbbf24; }
+    .result-box .val.cyan { color: #38bdf8; }
+
+    /* Notificación flotante corta */
+    #shopNotice {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 8px 18px;
+      border-radius: 999px;
+      background: #0f172a;
+      border: 2px solid #f59e0b;
+      color: #fef3c7;
+      font-weight: 800;
+      font-size: 0.85rem;
+      z-index: 50;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.6);
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <!-- Canvas Principal del Juego -->
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- Barra superior global (visible en Menú y Taller) -->
+    <div id="globalTopBar" class="top-bar">
+      <div class="pill pill-gold">🔩 <span id="topBolts">0</span></div>
+      <div style="display:flex; gap:8px;">
+        <button id="btnMuteGlobal" class="icon-btn" title="Sonido">🔊</button>
+      </div>
+    </div>
+
+    <!-- PANTALLA 1: INICIO -->
+    <section id="menuScreen" class="screen">
+      <div class="logo-wrap">
+        <h1 class="logo-title">ROBOFORGE</h1>
+        <span class="logo-sub">⚡ Corre y Pelea ⚡</span>
+      </div>
+
+      <div class="card">
+        <div class="diff-label">Selecciona la edad / dificultad</div>
+        <div class="diff-grid">
+          <button class="diff-btn" data-diff="easy">
+            <span class="age">4–6 años</span>
+            <span class="tag">Fácil</span>
+            <span class="desc">Ritmo tranquilo, vida alta y salto asistido</span>
+          </button>
+          <button class="diff-btn active" data-diff="normal">
+            <span class="age">7–9 años</span>
+            <span class="tag">Normal</span>
+            <span class="desc">Velocidad media y buen equilibrio</span>
+          </button>
+          <button class="diff-btn" data-diff="hard">
+            <span class="age">10+ años</span>
+            <span class="tag">Experto</span>
+            <span class="desc">Rápido, jefes duros y más tuercas</span>
+          </button>
+        </div>
+
+        <div class="btn-row">
+          <button id="btnPlay" class="btn btn-play">▶ JUGAR</button>
+          <button id="btnOpenWorkshop" class="btn btn-workshop">🔧 TALLER</button>
+        </div>
+        <button id="btnOpenArcade" class="btn btn-secondary" style="width:100%; margin-top:8px;">🎮 MÁS JUEGOS DE ROBOT</button>
+
+        <div class="menu-stats">
+          <span>🏆 Récord: <strong id="menuBest">0</strong> m</span>
+          <span>🔩 Tuercas: <strong id="menuBolts">0</strong></span>
+        </div>
+        <div class="controls-hint">
+          PC: Espacio/↑ Saltar • F/X/Enter Disparar • Shift Nitro/Escudo
+        </div>
+      </div>
+    </section>
+
+    <!-- PANTALLA 2: TALLER (Armar Robot por Piezas) -->
+    <section id="workshopScreen" class="screen hidden">
+      <div class="card workshop-card">
+        <div class="workshop-header">
+          <span class="workshop-title">🔧 TALLER ROBOFORGE</span>
+          <button id="btnCloseWorkshop" class="btn btn-secondary" style="padding:8px 14px; font-size:0.85rem;">← VOLVER</button>
+        </div>
+
+        <div class="workshop-body">
+          <!-- Vista previa animada -->
+          <div class="preview-box">
+            <canvas id="previewCanvas" width="210" height="150"></canvas>
+            <div class="color-row" id="colorSwatches"></div>
+            <div class="stats-mini">
+              <div class="stat-chip"><span>❤️ HP</span><span id="statHP">100</span></div>
+              <div class="stat-chip"><span>🛡️ ESC</span><span id="statShield">0%</span></div>
+              <div class="stat-chip"><span>⚡ VEL</span><span id="statSpeed">100%</span></div>
+              <div class="stat-chip"><span>🔫 DMG</span><span id="statDmg">10</span></div>
+            </div>
+          </div>
+
+          <!-- Categorías y piezas -->
+          <div class="parts-panel">
+            <div class="cat-tabs" id="catTabs">
+              <button class="cat-tab active" data-cat="head">Cabeza</button>
+              <button class="cat-tab" data-cat="torso">Torso</button>
+              <button class="cat-tab" data-cat="legs">Piernas</button>
+              <button class="cat-tab" data-cat="weapon">Arma</button>
+            </div>
+            <div class="parts-grid" id="partsGrid"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- HUD EN JUEGO -->
+    <div id="hud" class="hidden">
+      <div class="hud-top">
+        <div class="hud-bars">
+          <div class="bar-wrap">
+            <div id="hpBarFill" class="bar-fill bar-hp"></div>
+            <div id="hpBarText" class="bar-text">100 / 100</div>
+          </div>
+          <div class="bar-wrap" style="height:12px;">
+            <div id="nitroBarFill" class="bar-fill bar-nitro"></div>
+            <div id="nitroBarText" class="bar-text" style="font-size:0.6rem;">NITRO</div>
+          </div>
+        </div>
+
+        <div class="hud-center">
+          <div class="pill" style="padding:4px 10px; font-size:0.8rem;">
+            <span id="hudDist">0</span>m • NV <span id="hudLevel">1</span>
+          </div>
+          <div class="pill pill-gold" style="padding:3px 10px; font-size:0.8rem;">
+            🔩 <span id="hudBolts">0</span>
+          </div>
+        </div>
+
+        <div class="hud-right">
+          <button id="btnMuteHud" class="icon-btn" title="Sonido">🔊</button>
+          <button id="btnPause" class="icon-btn" title="Pausa">⏸</button>
+        </div>
+      </div>
+
+      <!-- Barra de Jefe -->
+      <div id="bossBarWrap" class="hidden">
+        <div class="boss-label" id="bossName">JEFE ROBOT</div>
+        <div class="boss-bar-bg">
+          <div id="bossBarFill"></div>
+        </div>
+      </div>
+
+      <!-- Banner temporal -->
+      <div id="toastBanner" class="hidden">¡NIVEL 2!</div>
+
+      <!-- Controles táctiles grandes -->
+      <div class="touch-controls">
+        <div class="touch-cluster">
+          <button id="btnJump" class="touch-btn" type="button">
+            <span class="ico">⬆</span>
+            <span>SALTAR</span>
+          </button>
+        </div>
+        <div class="touch-cluster">
+          <button id="btnNitro" class="touch-btn" type="button">
+            <span class="ico">🛡️</span>
+            <span>NITRO</span>
+          </button>
+          <button id="btnShoot" class="touch-btn" type="button">
+            <span class="ico">🔥</span>
+            <span>FUEGO</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- PANTALLA 3: PAUSA -->
+    <section id="pauseScreen" class="screen hidden">
+      <div class="card" style="max-width:340px; text-align:center;">
+        <h2 style="font-size:1.8rem; font-weight:900; margin-bottom:16px; color:#38bdf8;">⏸ PAUSA</h2>
+        <div style="display:flex; flex-direction:column; gap:10px;">
+          <button id="btnResume" class="btn btn-play">▶ CONTINUAR</button>
+          <button id="btnRestartPause" class="btn btn-workshop">↻ REINICIAR</button>
+          <button id="btnMenuPause" class="btn btn-secondary">🏠 MENÚ</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- PANTALLA 4: FIN DE PARTIDA -->
+    <section id="gameOverScreen" class="screen hidden">
+      <div class="card" style="max-width:400px; text-align:center;">
+        <h2 id="goTitle" style="font-size:1.8rem; font-weight:900; color:#fb7185;">¡ROBOT DAÑADO!</h2>
+        <p id="goNewRecord" class="hidden" style="color:#fde047; font-weight:900; margin-top:4px;">🏆 ¡NUEVO RÉCORD!</p>
+        <div class="result-grid">
+          <div class="result-box">
+            <div class="lbl">Distancia</div>
+            <div class="val cyan" id="goDist">0m</div>
+          </div>
+          <div class="result-box">
+            <div class="lbl">Récord</div>
+            <div class="val" id="goBest">0m</div>
+          </div>
+          <div class="result-box">
+            <div class="lbl">Tuercas Ganadas</div>
+            <div class="val gold" id="goBolts">+0</div>
+          </div>
+          <div class="result-box">
+            <div class="lbl">Enemigos</div>
+            <div class="val" id="goKills">0</div>
+          </div>
+        </div>
+        <div style="display:flex; flex-direction:column; gap:10px;">
+          <button id="btnRetry" class="btn btn-play">↻ REINTENTAR</button>
+          <button id="btnGoWorkshop" class="btn btn-workshop">🔧 IR AL TALLER</button>
+          <button id="btnGoMenu" class="btn btn-secondary">🏠 MENÚ PRINCIPAL</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- PANTALLA 5: CENTRO DE MINIJUEGOS -->
+    <section id="arcadeScreen" class="screen hidden">
+      <div class="card" style="max-width:460px;">
+        <div class="workshop-header">
+          <span class="workshop-title">🎮 MÁS JUEGOS</span>
+          <button id="btnCloseArcade" class="btn btn-secondary" style="padding:8px 14px; font-size:0.85rem;">← VOLVER</button>
+        </div>
+        <div class="arcade-grid">
+          <div id="btnStartMemory" class="arcade-card">
+            <div style="font-size:2.4rem;">🧠🤖</div>
+            <div style="font-weight:900; margin-top:6px; color:#38bdf8;">Memoria Robot</div>
+            <div style="font-size:0.75rem; color:#94a3b8; margin-top:4px;">Encuentra los pares y gana tuercas</div>
+          </div>
+          <div id="btnStartCatch" class="arcade-card">
+            <div style="font-size:2.4rem;">⚡🔋</div>
+            <div style="font-weight:900; margin-top:6px; color:#4ade80;">Atrapa Baterías</div>
+            <div style="font-size:0.75rem; color:#94a3b8; margin-top:4px;">Toca baterías y evita las bombas</div>
+          </div>
+          <div id="btnStartSimon" class="arcade-card">
+            <div style="font-size:2.4rem;">🎨🔊</div>
+            <div style="font-weight:900; margin-top:6px; color:#f472b6;">Secuencia Neón</div>
+            <div style="font-size:0.75rem; color:#94a3b8; margin-top:4px;">Repite el orden de luces y sonidos</div>
+          </div>
+          <div id="btnStartMath" class="arcade-card">
+            <div style="font-size:2.4rem;">➕🤖</div>
+            <div style="font-weight:900; margin-top:6px; color:#fbbf24;">Reto Matemático</div>
+            <div style="font-size:0.75rem; color:#94a3b8; margin-top:4px;">Sumas y restas por tu edad</div>
+          </div>
+          <div id="btnStartFight" class="arcade-card">
+            <div style="font-size:2.4rem;">🥊🤖</div>
+            <div style="font-weight:900; margin-top:6px; color:#f87171;">Pelea Robot</div>
+            <div style="font-size:0.75rem; color:#94a3b8; margin-top:4px;">Batalla 1v1 contra un rival</div>
+          </div>
+          <div id="btnStartRace" class="arcade-card">
+            <div style="font-size:2.4rem;">🏎️⚡</div>
+            <div style="font-weight:900; margin-top:6px; color:#22d3ee;">Carrera Robot</div>
+            <div style="font-size:0.75rem; color:#94a3b8; margin-top:4px;">Esquiva y recoge tuercas</div>
+          </div>
+          <div id="btnStartWhack" class="arcade-card">
+            <div style="font-size:2.4rem;">🔨👾</div>
+            <div style="font-weight:900; margin-top:6px; color:#a78bfa;">Golpea al Dron</div>
+            <div style="font-size:0.75rem; color:#94a3b8; margin-top:4px;">Toca los drones rápido</div>
+          </div>
+          <div id="btnStartColors" class="arcade-card">
+            <div style="font-size:2.4rem;">🎯🎨</div>
+            <div style="font-weight:900; margin-top:6px; color:#34d399;">Colores Rápidos</div>
+            <div style="font-size:0.75rem; color:#94a3b8; margin-top:4px;">Toca el color correcto</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- MINIJUEGO 1: MEMORIA ROBOT -->
+    <section id="memoryScreen" class="screen hidden">
+      <div class="card" style="max-width:420px; text-align:center;">
+        <div class="workshop-header">
+          <span class="workshop-title">🧠 MEMORIA ROBOT</span>
+          <button id="btnCloseMemory" class="btn btn-secondary" style="padding:6px 12px; font-size:0.8rem;">← SALIR</button>
+        </div>
+        <div style="display:flex; justify-content:space-around; margin-top:8px; font-weight:800; font-size:0.9rem;">
+          <span>Pares: <strong id="memPairs">0/6</strong></span>
+          <span>Movs: <strong id="memMoves">0</strong></span>
+        </div>
+        <div id="memGrid" class="mem-grid"></div>
+        <button id="btnResetMemory" class="btn btn-workshop" style="width:100%; padding:10px; font-size:0.9rem;">↻ MEZCLAR DE NUEVO</button>
+      </div>
+    </section>
+
+    <!-- MINIJUEGO 2: ATRAPA BATERÍAS -->
+    <section id="catchScreen" class="screen hidden">
+      <div class="card" style="max-width:420px; text-align:center;">
+        <div class="workshop-header">
+          <span class="workshop-title">⚡ ATRAPA BATERÍAS</span>
+          <button id="btnCloseCatch" class="btn btn-secondary" style="padding:6px 12px; font-size:0.8rem;">← SALIR</button>
+        </div>
+        <div style="display:flex; justify-content:space-around; margin-top:8px; font-weight:800; font-size:0.9rem;">
+          <span>⏱ <strong id="catchTime">25</strong>s</span>
+          <span>🔩 <strong id="catchScore">0</strong></span>
+        </div>
+        <div id="catchArena"></div>
+        <button id="btnStartCatchRound" class="btn btn-play" style="width:100%; padding:10px; font-size:0.9rem;">▶ EMPEZAR RONDA</button>
+      </div>
+    </section>
+
+    <!-- MINIJUEGO 3: SECUENCIA NEÓN (SIMÓN DICE) -->
+    <section id="simonScreen" class="screen hidden">
+      <div class="card" style="max-width:400px; text-align:center;">
+        <div class="workshop-header">
+          <span class="workshop-title">🎨 SECUENCIA NEÓN</span>
+          <button id="btnCloseSimon" class="btn btn-secondary" style="padding:6px 12px; font-size:0.8rem;">← SALIR</button>
+        </div>
+        <div style="display:flex; justify-content:space-around; margin-top:8px; font-weight:800; font-size:0.9rem;">
+          <span>Ronda: <strong id="simonRound">0</strong></span>
+          <span id="simonStatus" style="color:#38bdf8;">¡Listo!</span>
+        </div>
+        <div class="simon-grid">
+          <button class="simon-pad simon-0" data-pad="0">🔴</button>
+          <button class="simon-pad simon-1" data-pad="1">🔵</button>
+          <button class="simon-pad simon-2" data-pad="2">🟢</button>
+          <button class="simon-pad simon-3" data-pad="3">🟡</button>
+        </div>
+        <button id="btnStartSimonRound" class="btn btn-play" style="width:100%; padding:10px; font-size:0.9rem;">▶ EMPEZAR</button>
+      </div>
+    </section>
+
+    <!-- MINIJUEGO 4: RETO MATEMÁTICO ROBOT -->
+    <section id="mathScreen" class="screen hidden">
+      <div class="card" style="max-width:400px; text-align:center;">
+        <div class="workshop-header">
+          <span class="workshop-title">➕ RETO MATEMÁTICO</span>
+          <button id="btnCloseMath" class="btn btn-secondary" style="padding:6px 12px; font-size:0.8rem;">← SALIR</button>
+        </div>
+        <div style="display:flex; justify-content:space-around; margin-top:8px; font-weight:800; font-size:0.9rem;">
+          <span>Aciertos: <strong id="mathScore">0/5</strong></span>
+          <span>🔩 <strong id="mathReward">+0</strong></span>
+        </div>
+        <div id="mathQuestion" class="math-q">? + ? = ?</div>
+        <div id="mathOptions" class="math-opts"></div>
+        <button id="btnNextMath" class="btn btn-workshop hidden" style="width:100%; padding:10px; font-size:0.9rem;">↻ OTRA RONDA</button>
+      </div>
+    </section>
+
+    <!-- MINIJUEGO 5: PELEA ROBOT 1v1 -->
+    <section id="fightScreen" class="screen hidden">
+      <div class="card" style="max-width:420px; text-align:center;">
+        <div class="workshop-header">
+          <span class="workshop-title">🥊 PELEA ROBOT</span>
+          <button id="btnCloseFight" class="btn btn-secondary" style="padding:6px 12px; font-size:0.8rem;">← SALIR</button>
+        </div>
+        <div id="fightStatus" style="font-weight:800; color:#fde68a; margin-top:6px; font-size:0.9rem;">¡Elige tu ataque!</div>
+        <div class="fight-arena">
+          <div class="fighter-box">
+            <div id="fightPlayerEmoji" class="fighter-emoji">🤖</div>
+            <div style="font-size:0.75rem; font-weight:800;">TÚ (<span id="fightPlayerHpTxt">100</span>)</div>
+            <div class="fighter-hp-bg"><div id="fightPlayerHp" class="fighter-hp-fill"></div></div>
+          </div>
+          <div style="font-weight:900; color:#94a3b8;">VS</div>
+          <div class="fighter-box">
+            <div id="fightEnemyEmoji" class="fighter-emoji">👾</div>
+            <div style="font-size:0.75rem; font-weight:800;">RIVAL (<span id="fightEnemyHpTxt">100</span>)</div>
+            <div class="fighter-hp-bg"><div id="fightEnemyHp" class="fighter-hp-fill enemy"></div></div>
+          </div>
+        </div>
+        <div id="fightActions" class="fight-actions">
+          <button class="btn btn-workshop" data-move="punch" style="padding:10px; font-size:0.85rem;">👊 PUÑO</button>
+          <button class="btn btn-play" data-move="laser" style="padding:10px; font-size:0.85rem;">🔫 LÁSER</button>
+          <button class="btn btn-secondary" data-move="shield" style="padding:10px; font-size:0.85rem;">🛡️ ESCUDO</button>
+          <button class="btn btn-danger" data-move="super" style="padding:10px; font-size:0.85rem;">💥 SÚPER</button>
+        </div>
+        <button id="btnRestartFight" class="btn btn-play hidden" style="width:100%; margin-top:8px; padding:10px; font-size:0.9rem;">↻ PELEAR DE NUEVO</button>
+      </div>
+    </section>
+
+    <!-- MINIJUEGO 6: CARRERA ROBOT (3 CARRILES) -->
+    <section id="raceScreen" class="screen hidden">
+      <div class="card" style="max-width:420px; text-align:center;">
+        <div class="workshop-header">
+          <span class="workshop-title">🏎️ CARRERA ROBOT</span>
+          <button id="btnCloseRace" class="btn btn-secondary" style="padding:6px 12px; font-size:0.8rem;">← SALIR</button>
+        </div>
+        <div style="display:flex; justify-content:space-around; margin-top:6px; font-weight:800; font-size:0.9rem;">
+          <span>⏱ <strong id="raceTime">25</strong>s</span>
+          <span>🔩 <strong id="raceScore">0</strong></span>
+        </div>
+        <canvas id="raceCanvas" width="320" height="260"></canvas>
+        <div class="race-controls">
+          <button id="btnRaceLeft" class="btn btn-secondary" style="padding:12px;">⬅ IZQ</button>
+          <button id="btnRaceRight" class="btn btn-secondary" style="padding:12px;">DER ➡</button>
+        </div>
+        <button id="btnStartRaceRound" class="btn btn-play" style="width:100%; margin-top:8px; padding:10px; font-size:0.9rem;">▶ ARRANCAR</button>
+      </div>
+    </section>
+
+    <!-- MINIJUEGO 7: GOLPEA AL DRON -->
+    <section id="whackScreen" class="screen hidden">
+      <div class="card" style="max-width:400px; text-align:center;">
+        <div class="workshop-header">
+          <span class="workshop-title">🔨 GOLPEA AL DRON</span>
+          <button id="btnCloseWhack" class="btn btn-secondary" style="padding:6px 12px; font-size:0.8rem;">← SALIR</button>
+        </div>
+        <div style="display:flex; justify-content:space-around; margin-top:8px; font-weight:800; font-size:0.9rem;">
+          <span>⏱ <strong id="whackTime">20</strong>s</span>
+          <span>🔩 <strong id="whackScore">0</strong></span>
+        </div>
+        <div id="whackGrid" class="whack-grid"></div>
+        <button id="btnStartWhackRound" class="btn btn-play" style="width:100%; padding:10px; font-size:0.9rem;">▶ EMPEZAR</button>
+      </div>
+    </section>
+
+    <!-- MINIJUEGO 8: COLORES RÁPIDOS -->
+    <section id="colorsScreen" class="screen hidden">
+      <div class="card" style="max-width:400px; text-align:center;">
+        <div class="workshop-header">
+          <span class="workshop-title">🎯 COLORES RÁPIDOS</span>
+          <button id="btnCloseColors" class="btn btn-secondary" style="padding:6px 12px; font-size:0.8rem;">← SALIR</button>
+        </div>
+        <div style="display:flex; justify-content:space-around; margin-top:8px; font-weight:800; font-size:0.9rem;">
+          <span>Aciertos: <strong id="colorsScore">0/6</strong></span>
+          <span>🔩 <strong id="colorsReward">+0</strong></span>
+        </div>
+        <div id="colorPrompt" class="color-prompt">ROJO</div>
+        <div id="colorBtns" class="color-btns"></div>
+        <button id="btnNextColors" class="btn btn-workshop hidden" style="width:100%; margin-top:10px; padding:10px; font-size:0.9rem;">↻ OTRA RONDA</button>
+      </div>
+    </section>
+
+    <div id="shopNotice" class="hidden"></div>
+  </div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      /* =========================================================
+         1. CONFIGURACIÓN DE DATOS, PIEZAS Y DIFICULTADES
+         ========================================================= */
+      const STORAGE_KEY = "roboforge_save_v1";
+
+      const DIFFICULTIES = {
+        easy: {
+          name: "4–6 años (Fácil)",
+          speedMult: 0.72,
+          enemySpeedMult: 0.65,
+          enemyHpMult: 0.7,
+          hpMult: 1.6,
+          hpRegen: 2.2, // regenera vida suavemente
+          spawnRateMult: 1.45,
+          boltRewardMult: 1.0,
+          bossEveryDist: 450,
+          assistedJump: true,
+          damageTakenMult: 0.6
+        },
+        normal: {
+          name: "7–9 años (Normal)",
+          speedMult: 1.0,
+          enemySpeedMult: 1.0,
+          enemyHpMult: 1.0,
+          hpMult: 1.0,
+          hpRegen: 0.3,
+          spawnRateMult: 1.0,
+          boltRewardMult: 1.35,
+          bossEveryDist: 350,
+          assistedJump: false,
+          damageTakenMult: 1.0
+        },
+        hard: {
+          name: "10+ años (Experto)",
+          speedMult: 1.28,
+          enemySpeedMult: 1.32,
+          enemyHpMult: 1.35,
+          hpMult: 0.9,
+          hpRegen: 0,
+          spawnRateMult: 0.75,
+          boltRewardMult: 2.0,
+          bossEveryDist: 280,
+          assistedJump: false,
+          damageTakenMult: 1.25
+        }
+      };
+
+      const COLORS = [
+        { id: "cyan", name: "Cian", primary: "#06b6d4", dark: "#0e7490", glow: "#67e8f9" },
+        { id: "red", name: "Rojo", primary: "#ef4444", dark: "#991b1b", glow: "#fca5a5" },
+        { id: "gold", name: "Oro", primary: "#f59e0b", dark: "#b45309", glow: "#fde68a" },
+        { id: "green", name: "Esmeralda", primary: "#10b981", dark: "#047857", glow: "#6ee7b7" },
+        { id: "purple", name: "Neón", primary: "#a855f7", dark: "#6b21a8", glow: "#d8b4fe" },
+        { id: "silver", name: "Titanio", primary: "#cbd5e1", dark: "#475569", glow: "#f8fafc" }
+      ];
+
+      const PARTS = {
+        head: [
+          { id: "basic", name: "Básica", cost: 0, shield: 0, crit: 0.05, desc: "Casco estándar. 0% escudo." },
+          { id: "visor", name: "Visor Táctico", cost: 40, shield: 0.12, crit: 0.15, desc: "+12% escudo y +15% crítico." },
+          { id: "titanium", name: "Casco Titanio", cost: 110, shield: 0.25, crit: 0.20, desc: "+25% escudo y +20% crítico." },
+          { id: "cyber", name: "Núcleo Cyber", cost: 220, shield: 0.35, crit: 0.35, desc: "+35% escudo y +35% crítico." }
+        ],
+        torso: [
+          { id: "light", name: "Ligero", cost: 0, hp: 100, nitroGain: 1.0, desc: "100 HP base." },
+          { id: "armored", name: "Blindado", cost: 50, hp: 145, nitroGain: 1.1, desc: "145 HP y +10% carga nitro." },
+          { id: "reactor", name: "Reactores", cost: 130, hp: 185, nitroGain: 1.35, desc: "185 HP y +35% carga nitro." },
+          { id: "titan", name: "Titan", cost: 250, hp: 240, nitroGain: 1.5, desc: "240 HP y +50% carga nitro." }
+        ],
+        legs: [
+          { id: "standard", name: "Estándar", cost: 0, speed: 1.0, jumps: 1, jumpForce: 1.0, desc: "1 salto normal." },
+          { id: "turbo", name: "Turbo", cost: 45, speed: 1.12, jumps: 1, jumpForce: 1.12, desc: "+12% velocidad y salto alto." },
+          { id: "double", name: "Doble Salto", cost: 100, speed: 1.15, jumps: 2, jumpForce: 1.05, desc: "Permite Doble Salto en el aire." },
+          { id: "jet", name: "Jet-Hover", cost: 210, speed: 1.24, jumps: 2, jumpForce: 1.16, desc: "Doble salto potente + propulsor." }
+        ],
+        weapon: [
+          { id: "laser", name: "Láser Rápido", cost: 0, dmg: 12, fireRate: 0.22, kind: "laser", desc: "Disparo láser ágil y preciso." },
+          { id: "plasma", name: "Cañón Plasma", cost: 60, dmg: 26, fireRate: 0.34, kind: "plasma", desc: "Esfera de plasma con gran daño." },
+          { id: "trilaser", name: "Tri-Láser", cost: 140, dmg: 15, fireRate: 0.28, kind: "tri", desc: "Dispara 3 láseres en abanico." },
+          { id: "missile", name: "Misiles", cost: 260, dmg: 38, fireRate: 0.42, kind: "missile", desc: "Misiles explosivos de área." }
+        ]
+      };
+
+      const defaultSave = {
+        bolts: 30, // unas tuercas iniciales de regalo
+        bestDist: 0,
+        difficulty: "normal",
+        color: "cyan",
+        muted: false,
+        unlocked: {
+          head: ["basic"],
+          torso: ["light"],
+          legs: ["standard"],
+          weapon: ["laser"]
+        },
+        equipped: {
+          head: "basic",
+          torso: "light",
+          legs: "standard",
+          weapon: "laser"
+        }
+      };
+
+      let save = loadSave();
+
+      function loadSave() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return JSON.parse(JSON.stringify(defaultSave));
+          const parsed = JSON.parse(raw);
+          return {
+            ...defaultSave,
+            ...parsed,
+            unlocked: { ...defaultSave.unlocked, ...(parsed.unlocked || {}) },
+            equipped: { ...defaultSave.equipped, ...(parsed.equipped || {}) }
+          };
+        } catch (e) {
+          return JSON.parse(JSON.stringify(defaultSave));
+        }
+      }
+
+      function persistSave() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(save));
+        } catch (e) {}
+      }
+
+      function getEquippedPart(cat) {
+        const list = PARTS[cat];
+        return list.find(p => p.id === save.equipped[cat]) || list[0];
+      }
+
+      function getColorObj() {
+        return COLORS.find(c => c.id === save.color) || COLORS[0];
+      }
+
+      /* =========================================================
+         2. AUDIO 100% OFFLINE (Web Audio API)
+         ========================================================= */
+      let audioCtx = null;
+      function ensureAudio() {
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) audioCtx = new AC();
+        }
+        if (audioCtx && audioCtx.state === "suspended") {
+          audioCtx.resume().catch(() => {});
+        }
+      }
+
+      function playTone(freqStart, freqEnd, duration, type = "sine", vol = 0.12) {
+        if (save.muted) return;
+        ensureAudio();
+        if (!audioCtx) return;
+        try {
+          const now = audioCtx.currentTime;
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freqStart, now);
+          osc.frequency.exponentialRampToValueAtTime(Math.max(20, freqEnd), now + duration);
+          gain.gain.setValueAtTime(vol, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + duration);
+        } catch (e) {}
+      }
+
+      const SFX = {
+        jump: () => playTone(220, 560, 0.14, "triangle", 0.12),
+        shoot(kind) {
+          if (kind === "plasma") playTone(460, 120, 0.16, "sawtooth", 0.1);
+          else if (kind === "missile") playTone(180, 60, 0.22, "square", 0.1);
+          else if (kind === "tri") playTone(760, 260, 0.11, "triangle", 0.09);
+          else playTone(880, 320, 0.08, "square", 0.07);
+        },
+        bolt: () => {
+          playTone(880, 1320, 0.08, "sine", 0.11);
+          setTimeout(() => playTone(1320, 1760, 0.09, "sine", 0.08), 45);
+        },
+        heal: () => playTone(440, 880, 0.2, "triangle", 0.12),
+        hit: () => playTone(160, 50, 0.12, "sawtooth", 0.12),
+        explosion: () => {
+          playTone(140, 32, 0.28, "sawtooth", 0.16);
+          playTone(90, 28, 0.24, "square", 0.1);
+        },
+        nitro: () => playTone(260, 960, 0.3, "sawtooth", 0.12),
+        buy: () => {
+          playTone(523, 659, 0.09, "triangle", 0.12);
+          setTimeout(() => playTone(659, 784, 0.12, "triangle", 0.12), 70);
+          setTimeout(() => playTone(784, 1046, 0.16, "triangle", 0.12), 140);
+        },
+        victory: () => {
+          playTone(523, 523, 0.12, "triangle", 0.14);
+          setTimeout(() => playTone(659, 659, 0.12, "triangle", 0.14), 110);
+          setTimeout(() => playTone(784, 784, 0.12, "triangle", 0.14), 220);
+          setTimeout(() => playTone(1046, 1046, 0.35, "triangle", 0.16), 340);
+        }
+      };
+
+      const MAX_LEVEL = 5;
+
+      const canvas = document.getElementById("gameCanvas");
+      const ctx = canvas.getContext("2d");
+      const previewCanvas = document.getElementById("previewCanvas");
+      const pCtx = previewCanvas.getContext("2d");
+
+      const el = {
+        globalTopBar: document.getElementById("globalTopBar"),
+        topBolts: document.getElementById("topBolts"),
+        btnMuteGlobal: document.getElementById("btnMuteGlobal"),
+        btnMuteHud: document.getElementById("btnMuteHud"),
+        menuScreen: document.getElementById("menuScreen"),
+        workshopScreen: document.getElementById("workshopScreen"),
+        hud: document.getElementById("hud"),
+        pauseScreen: document.getElementById("pauseScreen"),
+        gameOverScreen: document.getElementById("gameOverScreen"),
+        menuBest: document.getElementById("menuBest"),
+        menuBolts: document.getElementById("menuBolts"),
+        btnPlay: document.getElementById("btnPlay"),
+        btnOpenWorkshop: document.getElementById("btnOpenWorkshop"),
+        btnCloseWorkshop: document.getElementById("btnCloseWorkshop"),
+        colorSwatches: document.getElementById("colorSwatches"),
+        catTabs: document.getElementById("catTabs"),
+        partsGrid: document.getElementById("partsGrid"),
+        statHP: document.getElementById("statHP"),
+        statShield: document.getElementById("statShield"),
+        statSpeed: document.getElementById("statSpeed"),
+        statDmg: document.getElementById("statDmg"),
+        hpBarFill: document.getElementById("hpBarFill"),
+        hpBarText: document.getElementById("hpBarText"),
+        nitroBarFill: document.getElementById("nitroBarFill"),
+        nitroBarText: document.getElementById("nitroBarText"),
+        hudDist: document.getElementById("hudDist"),
+        hudLevel: document.getElementById("hudLevel"),
+        hudBolts: document.getElementById("hudBolts"),
+        bossBarWrap: document.getElementById("bossBarWrap"),
+        bossName: document.getElementById("bossName"),
+        bossBarFill: document.getElementById("bossBarFill"),
+        toastBanner: document.getElementById("toastBanner"),
+        btnJump: document.getElementById("btnJump"),
+        btnShoot: document.getElementById("btnShoot"),
+        btnNitro: document.getElementById("btnNitro"),
+        btnPause: document.getElementById("btnPause"),
+        btnResume: document.getElementById("btnResume"),
+        btnRestartPause: document.getElementById("btnRestartPause"),
+        btnMenuPause: document.getElementById("btnMenuPause"),
+        goTitle: document.getElementById("goTitle"),
+        goNewRecord: document.getElementById("goNewRecord"),
+        goDist: document.getElementById("goDist"),
+        goBest: document.getElementById("goBest"),
+        goBolts: document.getElementById("goBolts"),
+        goKills: document.getElementById("goKills"),
+        btnRetry: document.getElementById("btnRetry"),
+        btnGoWorkshop: document.getElementById("btnGoWorkshop"),
+        btnGoMenu: document.getElementById("btnGoMenu"),
+        shopNotice: document.getElementById("shopNotice"),
+        btnOpenArcade: document.getElementById("btnOpenArcade"),
+        arcadeScreen: document.getElementById("arcadeScreen"),
+        btnCloseArcade: document.getElementById("btnCloseArcade"),
+        btnStartMemory: document.getElementById("btnStartMemory"),
+        btnStartCatch: document.getElementById("btnStartCatch"),
+        memoryScreen: document.getElementById("memoryScreen"),
+        btnCloseMemory: document.getElementById("btnCloseMemory"),
+        memGrid: document.getElementById("memGrid"),
+        memPairs: document.getElementById("memPairs"),
+        memMoves: document.getElementById("memMoves"),
+        btnResetMemory: document.getElementById("btnResetMemory"),
+        catchScreen: document.getElementById("catchScreen"),
+        btnCloseCatch: document.getElementById("btnCloseCatch"),
+        catchTime: document.getElementById("catchTime"),
+        catchScore: document.getElementById("catchScore"),
+        catchArena: document.getElementById("catchArena"),
+        btnStartCatchRound: document.getElementById("btnStartCatchRound"),
+        btnStartSimon: document.getElementById("btnStartSimon"),
+        simonScreen: document.getElementById("simonScreen"),
+        btnCloseSimon: document.getElementById("btnCloseSimon"),
+        simonRound: document.getElementById("simonRound"),
+        simonStatus: document.getElementById("simonStatus"),
+        btnStartSimonRound: document.getElementById("btnStartSimonRound"),
+        btnStartMath: document.getElementById("btnStartMath"),
+        mathScreen: document.getElementById("mathScreen"),
+        btnCloseMath: document.getElementById("btnCloseMath"),
+        mathScore: document.getElementById("mathScore"),
+        mathReward: document.getElementById("mathReward"),
+        mathQuestion: document.getElementById("mathQuestion"),
+        mathOptions: document.getElementById("mathOptions"),
+        btnNextMath: document.getElementById("btnNextMath"),
+        btnStartFight: document.getElementById("btnStartFight"),
+        fightScreen: document.getElementById("fightScreen"),
+        btnCloseFight: document.getElementById("btnCloseFight"),
+        fightStatus: document.getElementById("fightStatus"),
+        fightPlayerHp: document.getElementById("fightPlayerHp"),
+        fightPlayerHpTxt: document.getElementById("fightPlayerHpTxt"),
+        fightEnemyHp: document.getElementById("fightEnemyHp"),
+        fightEnemyHpTxt: document.getElementById("fightEnemyHpTxt"),
+        fightActions: document.getElementById("fightActions"),
+        btnRestartFight: document.getElementById("btnRestartFight"),
+        btnStartRace: document.getElementById("btnStartRace"),
+        raceScreen: document.getElementById("raceScreen"),
+        btnCloseRace: document.getElementById("btnCloseRace"),
+        raceCanvas: document.getElementById("raceCanvas"),
+        raceTime: document.getElementById("raceTime"),
+        raceScore: document.getElementById("raceScore"),
+        btnRaceLeft: document.getElementById("btnRaceLeft"),
+        btnRaceRight: document.getElementById("btnRaceRight"),
+        btnStartRaceRound: document.getElementById("btnStartRaceRound"),
+        btnStartWhack: document.getElementById("btnStartWhack"),
+        whackScreen: document.getElementById("whackScreen"),
+        btnCloseWhack: document.getElementById("btnCloseWhack"),
+        whackTime: document.getElementById("whackTime"),
+        whackScore: document.getElementById("whackScore"),
+        whackGrid: document.getElementById("whackGrid"),
+        btnStartWhackRound: document.getElementById("btnStartWhackRound"),
+        btnStartColors: document.getElementById("btnStartColors"),
+        colorsScreen: document.getElementById("colorsScreen"),
+        btnCloseColors: document.getElementById("btnCloseColors"),
+        colorsScore: document.getElementById("colorsScore"),
+        colorsReward: document.getElementById("colorsReward"),
+        colorPrompt: document.getElementById("colorPrompt"),
+        colorBtns: document.getElementById("colorBtns"),
+        btnNextColors: document.getElementById("btnNextColors")
+      };
+
+      /* =========================================================
+         4. VARIABLES DE ESTADO Y RESIZE RESPONSIVE
+         ========================================================= */
+      let W = 800, H = 480, DPR = 1, GROUND_Y = 390;
+
+      let state = "menu"; // menu | workshop | playing | paused | gameover
+      let lastTime = 0;
+      let animTime = 0;
+      let currentWorkshopCat = "head";
+      let noticeTimer = 0;
+      let toastTimer = 0;
+
+      function resizeCanvas() {
+        DPR = Math.min(window.devicePixelRatio || 1, 2);
+        W = window.innerWidth;
+        H = window.innerHeight;
+        canvas.width = Math.floor(W * DPR);
+        canvas.height = Math.floor(H * DPR);
+        canvas.style.width = W + "px";
+        canvas.style.height = H + "px";
+        ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+        GROUND_Y = Math.round(H * 0.78);
+        if (state === "playing" || state === "paused") {
+          player.y = Math.min(player.y, GROUND_Y - player.h);
+        }
+      }
+      window.addEventListener("resize", resizeCanvas);
+      resizeCanvas();
+
+      // Estado de partida
+      let run = {
+        dist: 0,
+        level: 1,
+        boltsEarned: 0,
+        kills: 0,
+        scrollX: 0,
+        baseSpeed: 280,
+        speed: 280,
+        nextSpawn: 1.0,
+        nextBoltSpawn: 0.7,
+        nextBossDist: 350,
+        shake: 0,
+        hitFlash: 0,
+        bgPhase: 0
+      };
+
+      let player = {
+        x: 90,
+        y: GROUND_Y - 68,
+        w: 44,
+        h: 68,
+        vy: 0,
+        grounded: true,
+        jumpsLeft: 1,
+        hp: 100,
+        maxHp: 100,
+        nitro: 0, // 0 a 100
+        nitroActive: 0, // segundos restantes
+        shootCooldown: 0,
+        invuln: 0,
+        recoil: 0
+      };
+
+      let bullets = [];
+      let enemyBullets = [];
+      let enemies = [];
+      let pickups = [];
+      let particles = [];
+      let confetti = [];
+      let boss = null;
+
+      // Controles
+      const input = {
+        shooting: false,
+        jumpQueued: false
+      };
+
+      /* =========================================================
+         5. RENDERIZADO DEL ROBOT (COMPARTIDO: JUEGO Y TALLER)
+         ========================================================= */
+      function drawRobot(c, x, y, scale, t, options = {}) {
+        const col = getColorObj();
+        const head = getEquippedPart("head");
+        const torso = getEquippedPart("torso");
+        const legs = getEquippedPart("legs");
+        const weapon = getEquippedPart("weapon");
+
+        const running = options.running ?? false;
+        const shielded = options.shielded ?? false;
+        const recoil = options.recoil ?? 0;
+        const grounded = options.grounded ?? true;
+
+        c.save();
+        c.translate(x, y);
+        c.scale(scale, scale);
+
+        const bob = running && grounded ? Math.sin(t * 14) * 3.5 : Math.sin(t * 3.2) * 2;
+        const legSwing = running && grounded ? Math.sin(t * 14) * 14 : (grounded ? 0 : 8);
+
+        // Sombra en el suelo
+        if (options.shadow) {
+          c.fillStyle = "rgba(0,0,0,0.38)";
+          c.beginPath();
+          c.ellipse(0, 34, 24, 6, 0, 0, Math.PI * 2);
+          c.fill();
+        }
+
+        // Llama propulsora de las piernas Jet-Hover o en nitro
+        if (legs.id === "jet" || shielded || !grounded) {
+          const flameH = 10 + Math.random() * 12;
+          const fg = c.createLinearGradient(0, 26, 0, 26 + flameH);
+          fg.addColorStop(0, "#e0f2fe");
+          fg.addColorStop(0.4, shielded ? "#22d3ee" : "#f59e0b");
+          fg.addColorStop(1, "rgba(239,68,68,0)");
+          c.fillStyle = fg;
+          c.beginPath();
+          c.moveTo(-12, 24);
+          c.lineTo(-4, 24 + flameH);
+          c.lineTo(4, 24);
+          c.fill();
+          c.beginPath();
+          c.moveTo(4, 24);
+          c.lineTo(12, 24 + flameH);
+          c.lineTo(18, 24);
+          c.fill();
+        }
+
+        // Pierna trasera
+        c.save();
+        c.translate(-6, 12 + bob);
+        c.rotate((-legSwing * Math.PI) / 180 * 1.4);
+        c.fillStyle = "#334155";
+        roundRect(c, -6, 0, 12, 22, 5);
+        c.fill();
+        c.fillStyle = col.dark;
+        roundRect(c, -7, 15, 16, 8, 4);
+        c.fill();
+        c.restore();
+
+        // Pierna delantera
+        c.save();
+        c.translate(6, 12 + bob);
+        c.rotate((legSwing * Math.PI) / 180 * 1.4);
+        c.fillStyle = "#475569";
+        roundRect(c, -6, 0, 12, 22, 5);
+        c.fill();
+        c.fillStyle = legs.id === "turbo" || legs.id === "jet" ? "#f59e0b" : col.primary;
+        roundRect(c, -7, 15, 17, 8, 4);
+        c.fill();
+        c.restore();
+
+        // Torso
+        c.save();
+        c.translate(0, bob);
+        const tg = c.createLinearGradient(-18, -16, 18, 16);
+        tg.addColorStop(0, col.glow);
+        tg.addColorStop(0.28, col.primary);
+        tg.addColorStop(1, col.dark);
+        c.fillStyle = tg;
+        const torsoW = torso.id === "titan" ? 36 : torso.id === "armored" ? 32 : 28;
+        roundRect(c, -torsoW / 2, -16, torsoW, 30, 8);
+        c.fill();
+        c.strokeStyle = "#0f172a";
+        c.lineWidth = 2;
+        c.stroke();
+
+        // Núcleo en el pecho
+        c.fillStyle = torso.id === "reactor" || torso.id === "titan" ? "#22d3ee" : "#e0f2fe";
+        c.beginPath();
+        c.arc(2, -2, torso.id === "titan" ? 7 : 5, 0, Math.PI * 2);
+        c.fill();
+        c.strokeStyle = "#0284c7";
+        c.lineWidth = 2;
+        c.stroke();
+
+        // Cabeza
+        const headY = -36;
+        const hg = c.createLinearGradient(-14, headY, 14, headY + 22);
+        hg.addColorStop(0, "#f8fafc");
+        hg.addColorStop(0.25, col.primary);
+        hg.addColorStop(1, col.dark);
+        c.fillStyle = hg;
+        roundRect(c, -13, headY, 26, 21, 7);
+        c.fill();
+        c.strokeStyle = "#0f172a";
+        c.lineWidth = 2;
+        c.stroke();
+
+        // Visor según tipo de cabeza
+        if (head.id === "visor") {
+          c.fillStyle = "#38bdf8";
+          roundRect(c, -3, headY + 6, 17, 7, 3);
+          c.fill();
+        } else if (head.id === "titanium") {
+          c.fillStyle = "#fbbf24";
+          roundRect(c, -2, headY + 5, 16, 8, 2);
+          c.fill();
+          c.fillStyle = "#94a3b8";
+          c.fillRect(-13, headY - 4, 26, 5);
+        } else if (head.id === "cyber") {
+          c.fillStyle = "#22d3ee";
+          roundRect(c, -4, headY + 5, 19, 8, 4);
+          c.fill();
+          c.fillStyle = "#a855f7";
+          c.beginPath();
+          c.moveTo(-2, headY);
+          c.lineTo(6, headY - 10);
+          c.lineTo(10, headY);
+          c.fill();
+        } else {
+          // Básica
+          c.fillStyle = "#0f172a";
+          roundRect(c, -1, headY + 5, 13, 8, 3);
+          c.fill();
+          c.fillStyle = "#38bdf8";
+          c.beginPath();
+          c.arc(6, headY + 9, 2.5, 0, Math.PI * 2);
+          c.fill();
+        }
+
+        // Antena
+        c.strokeStyle = "#cbd5e1";
+        c.lineWidth = 2;
+        c.beginPath();
+        c.moveTo(-6, headY);
+        c.lineTo(-9, headY - 9);
+        c.stroke();
+        c.fillStyle = "#ef4444";
+        c.beginPath();
+        c.arc(-9, headY - 9, 2.5, 0, Math.PI * 2);
+        c.fill();
+
+        // Brazo / Arma
+        c.save();
+        c.translate(6 - recoil, -4);
+        c.fillStyle = "#334155";
+        if (weapon.id === "plasma") {
+          roundRect(c, 0, -7, 26, 14, 5);
+          c.fill();
+          c.fillStyle = "#a855f7";
+          c.beginPath();
+          c.arc(24, 0, 5, 0, Math.PI * 2);
+          c.fill();
+        } else if (weapon.id === "trilaser") {
+          roundRect(c, 0, -6, 22, 12, 4);
+          c.fill();
+          c.fillStyle = "#22d3ee";
+          c.fillRect(20, -6, 7, 3);
+          c.fillRect(22, -1.5, 7, 3);
+          c.fillRect(20, 3, 7, 3);
+        } else if (weapon.id === "missile") {
+          roundRect(c, -2, -9, 28, 18, 5);
+          c.fill();
+          c.fillStyle = "#ef4444";
+          c.beginPath();
+          c.arc(24, -4, 3.5, 0, Math.PI * 2);
+          c.arc(24, 4, 3.5, 0, Math.PI * 2);
+          c.fill();
+        } else {
+          roundRect(c, 0, -5, 22, 10, 4);
+          c.fill();
+          c.fillStyle = "#38bdf8";
+          c.fillRect(20, -2.5, 6, 5);
+        }
+        c.restore();
+
+        c.restore(); // fin bob
+
+        // Escudo / Nitro visual
+        if (shielded) {
+          c.strokeStyle = "rgba(34, 211, 238, 0.9)";
+          c.lineWidth = 3;
+          c.fillStyle = "rgba(34, 211, 238, 0.16)";
+          c.beginPath();
+          c.arc(0, -4, 44 + Math.sin(t * 16) * 2, 0, Math.PI * 2);
+          c.fill();
+          c.stroke();
+        }
+
+        c.restore();
+      }
+
+      function roundRect(c, x, y, w, h, r) {
+        c.beginPath();
+        c.moveTo(x + r, y);
+        c.lineTo(x + w - r, y);
+        c.quadraticCurveTo(x + w, y, x + w, y + r);
+        c.lineTo(x + w, y + h - r);
+        c.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+        c.lineTo(x + r, y + h);
+        c.quadraticCurveTo(x, y + h, x, y + h - r);
+        c.lineTo(x, y + r);
+        c.quadraticCurveTo(x, y, x + r, y);
+        c.closePath();
+      }
+
+      /* =========================================================
+         6. INTERFAZ DEL MENÚ Y TALLER
+         ========================================================= */
+      function syncTopUI() {
+        el.topBolts.textContent = save.bolts;
+        el.menuBolts.textContent = save.bolts;
+        el.menuBest.textContent = save.bestDist;
+        const muteIcon = save.muted ? "🔇" : "🔊";
+        el.btnMuteGlobal.textContent = muteIcon;
+        el.btnMuteHud.textContent = muteIcon;
+      }
+
+      function showNotice(msg) {
+        el.shopNotice.textContent = msg;
+        el.shopNotice.classList.remove("hidden");
+        noticeTimer = 2.0;
+      }
+
+      function showToast(msg) {
+        el.toastBanner.textContent = msg;
+        el.toastBanner.classList.remove("hidden");
+        toastTimer = 2.2;
+      }
+
+      // Selector de dificultad
+      document.querySelectorAll(".diff-btn").forEach(btn => {
+        if (btn.dataset.diff === save.difficulty) btn.classList.add("active");
+        else btn.classList.remove("active");
+        btn.addEventListener("click", () => {
+          save.difficulty = btn.dataset.diff;
+          persistSave();
+          document.querySelectorAll(".diff-btn").forEach(b => b.classList.remove("active"));
+          btn.classList.add("active");
+          playTone(520, 680, 0.08, "triangle", 0.08);
+        });
+      });
+
+      // Render colores en Taller
+      function renderColors() {
+        el.colorSwatches.innerHTML = "";
+        COLORS.forEach(c => {
+          const btn = document.createElement("button");
+          btn.className = "color-swatch" + (save.color === c.id ? " active" : "");
+          btn.style.background = `linear-gradient(135deg, ${c.glow}, ${c.primary}, ${c.dark})`;
+          btn.title = c.name;
+          btn.addEventListener("click", () => {
+            save.color = c.id;
+            persistSave();
+            renderColors();
+            playTone(620, 820, 0.07, "sine", 0.07);
+          });
+          el.colorSwatches.appendChild(btn);
+        });
+      }
+
+      function renderWorkshopStats() {
+        const diff = DIFFICULTIES[save.difficulty];
+        const head = getEquippedPart("head");
+        const torso = getEquippedPart("torso");
+        const legs = getEquippedPart("legs");
+        const weapon = getEquippedPart("weapon");
+
+        el.statHP.textContent = Math.round(torso.hp * diff.hpMult);
+        el.statShield.textContent = Math.round(head.shield * 100) + "%";
+        el.statSpeed.textContent = Math.round(legs.speed * 100) + "%";
+        el.statDmg.textContent = weapon.dmg + (weapon.kind === "tri" ? "×3" : "");
+      }
+
+      function renderPartsGrid() {
+        el.partsGrid.innerHTML = "";
+        const list = PARTS[currentWorkshopCat];
+        list.forEach(part => {
+          const unlocked = save.unlocked[currentWorkshopCat].includes(part.id);
+          const equipped = save.equipped[currentWorkshopCat] === part.id;
+          const canBuy = save.bolts >= part.cost;
+
+          const card = document.createElement("div");
+          card.className = "part-card" + (equipped ? " equipped" : unlocked ? "" : " locked");
+
+          let actionHtml = "";
+          if (equipped) actionHtml = `<div class="part-action equipped">✓ EQUIPADO</div>`;
+          else if (unlocked) actionHtml = `<div class="part-action equip">EQUIPAR</div>`;
+          else if (canBuy) actionHtml = `<div class="part-action buy">🔩 ${part.cost}</div>`;
+          else actionHtml = `<div class="part-action cant-buy">🔒 ${part.cost}</div>`;
+
+          card.innerHTML = `
+            <div class="part-name">${part.name}</div>
+            <div class="part-desc">${part.desc}</div>
+            ${actionHtml}
+          `;
+
+          card.addEventListener("click", () => {
+            if (equipped) return;
+            if (unlocked) {
+              save.equipped[currentWorkshopCat] = part.id;
+              persistSave();
+              SFX.buy();
+              showNotice(`¡${part.name} equipado!`);
+            } else if (save.bolts >= part.cost) {
+              save.bolts -= part.cost;
+              save.unlocked[currentWorkshopCat].push(part.id);
+              save.equipped[currentWorkshopCat] = part.id;
+              persistSave();
+              syncTopUI();
+              SFX.buy();
+              showNotice(`¡Comprado y equipado: ${part.name}!`);
+            } else {
+              playTone(180, 120, 0.12, "square", 0.08);
+              showNotice(`Te faltan ${part.cost - save.bolts} tuercas`);
+            }
+            renderPartsGrid();
+            renderWorkshopStats();
+          });
+
+          el.partsGrid.appendChild(card);
+        });
+      }
+
+      document.querySelectorAll(".cat-tab").forEach(tab => {
+        tab.addEventListener("click", () => {
+          currentWorkshopCat = tab.dataset.cat;
+          document.querySelectorAll(".cat-tab").forEach(t => t.classList.remove("active"));
+          tab.classList.add("active");
+          renderPartsGrid();
+        });
+      });
+
+      function openWorkshop() {
+        state = "workshop";
+        el.menuScreen.classList.add("hidden");
+        el.gameOverScreen.classList.add("hidden");
+        el.hud.classList.add("hidden");
+        el.globalTopBar.classList.remove("hidden");
+        el.workshopScreen.classList.remove("hidden");
+        renderColors();
+        renderPartsGrid();
+        renderWorkshopStats();
+        syncTopUI();
+      }
+
+      function openMenu() {
+        state = "menu";
+        stopCatchGame();
+        stopRaceGame();
+        stopWhackGame();
+        el.workshopScreen.classList.add("hidden");
+        el.arcadeScreen.classList.add("hidden");
+        el.memoryScreen.classList.add("hidden");
+        el.catchScreen.classList.add("hidden");
+        el.simonScreen.classList.add("hidden");
+        el.mathScreen.classList.add("hidden");
+        el.fightScreen.classList.add("hidden");
+        el.raceScreen.classList.add("hidden");
+        el.whackScreen.classList.add("hidden");
+        el.colorsScreen.classList.add("hidden");
+        el.hud.classList.add("hidden");
+        el.pauseScreen.classList.add("hidden");
+        el.gameOverScreen.classList.add("hidden");
+        el.globalTopBar.classList.remove("hidden");
+        el.menuScreen.classList.remove("hidden");
+        syncTopUI();
+      }
+
+      /* =========================================================
+         6B. MINIJUEGOS EXTRA (MEMORIA ROBOT & ATRAPA BATERÍAS)
+         ========================================================= */
+      function openArcade() {
+        state = "menu";
+        stopCatchGame();
+        stopRaceGame();
+        stopWhackGame();
+        el.menuScreen.classList.add("hidden");
+        el.memoryScreen.classList.add("hidden");
+        el.catchScreen.classList.add("hidden");
+        el.simonScreen.classList.add("hidden");
+        el.mathScreen.classList.add("hidden");
+        el.fightScreen.classList.add("hidden");
+        el.raceScreen.classList.add("hidden");
+        el.whackScreen.classList.add("hidden");
+        el.colorsScreen.classList.add("hidden");
+        el.globalTopBar.classList.remove("hidden");
+        el.arcadeScreen.classList.remove("hidden");
+        syncTopUI();
+      }
+
+      // --- MINIJUEGO 1: MEMORIA ROBOT ---
+      const MEM_ICONS = ["🤖", "⚡", "🔩", "🔋", "🛡️", "🚀"];
+      let memFlipped = [];
+      let memLock = false;
+      let memMatchedCount = 0;
+      let memMovesCount = 0;
+
+      function startMemoryGame() {
+        ensureAudio();
+        el.arcadeScreen.classList.add("hidden");
+        el.memoryScreen.classList.remove("hidden");
+        el.memGrid.innerHTML = "";
+        memFlipped = [];
+        memLock = false;
+        memMatchedCount = 0;
+        memMovesCount = 0;
+        el.memPairs.textContent = "0/6";
+        el.memMoves.textContent = "0";
+
+        const deck = [...MEM_ICONS, ...MEM_ICONS].sort(() => Math.random() - 0.5);
+        deck.forEach(icon => {
+          const btn = document.createElement("button");
+          btn.className = "mem-card";
+          btn.textContent = "❓";
+          btn.dataset.icon = icon;
+          btn.addEventListener("click", () => flipMemoryCard(btn));
+          el.memGrid.appendChild(btn);
+        });
+      }
+
+      function flipMemoryCard(btn) {
+        if (memLock || btn.classList.contains("flipped") || btn.classList.contains("matched")) return;
+        btn.classList.add("flipped");
+        btn.textContent = btn.dataset.icon;
+        playTone(520, 680, 0.06, "triangle", 0.08);
+        memFlipped.push(btn);
+
+        if (memFlipped.length === 2) {
+          memMovesCount++;
+          el.memMoves.textContent = memMovesCount;
+          const [a, b] = memFlipped;
+          if (a.dataset.icon === b.dataset.icon) {
+            a.classList.add("matched");
+            b.classList.add("matched");
+            memFlipped = [];
+            memMatchedCount++;
+            el.memPairs.textContent = `${memMatchedCount}/6`;
+            SFX.bolt();
+            if (memMatchedCount === 6) {
+              const reward = 25;
+              save.bolts += reward;
+              persistSave();
+              syncTopUI();
+              SFX.victory();
+              spawnConfetti(90);
+              showNotice(`🎉 ¡GANASTE +${reward} TUERCAS!`);
+            }
+          } else {
+            memLock = true;
+            setTimeout(() => {
+              a.classList.remove("flipped");
+              b.classList.remove("flipped");
+              a.textContent = "❓";
+              b.textContent = "❓";
+              memFlipped = [];
+              memLock = false;
+            }, 650);
+          }
+        }
+      }
+
+      // --- MINIJUEGO 2: ATRAPA BATERÍAS ---
+      let catchTimerId = null;
+      let catchSpawnId = null;
+      let catchTimeLeft = 25;
+      let catchPoints = 0;
+
+      function stopCatchGame() {
+        if (catchTimerId) { clearInterval(catchTimerId); catchTimerId = null; }
+        if (catchSpawnId) { clearInterval(catchSpawnId); catchSpawnId = null; }
+      }
+
+      function openCatchGame() {
+        ensureAudio();
+        stopCatchGame();
+        el.arcadeScreen.classList.add("hidden");
+        el.catchScreen.classList.remove("hidden");
+        el.catchArena.innerHTML = "";
+        el.catchTime.textContent = "25";
+        el.catchScore.textContent = "0";
+        el.btnStartCatchRound.classList.remove("hidden");
+      }
+
+      function startCatchRound() {
+        stopCatchGame();
+        el.catchArena.innerHTML = "";
+        el.btnStartCatchRound.classList.add("hidden");
+        catchTimeLeft = 25;
+        catchPoints = 0;
+        el.catchTime.textContent = catchTimeLeft;
+        el.catchScore.textContent = "0";
+
+        catchTimerId = setInterval(() => {
+          catchTimeLeft--;
+          el.catchTime.textContent = catchTimeLeft;
+          if (catchTimeLeft <= 0) {
+            stopCatchGame();
+            el.catchArena.innerHTML = "";
+            el.btnStartCatchRound.classList.remove("hidden");
+            if (catchPoints > 0) {
+              save.bolts += catchPoints;
+              persistSave();
+              syncTopUI();
+              SFX.victory();
+              spawnConfetti(80);
+              showNotice(`🎉 ¡GANASTE +${catchPoints} TUERCAS!`);
+            } else {
+              showNotice("¡Inténtalo de nuevo!");
+            }
+          }
+        }, 1000);
+
+        catchSpawnId = setInterval(() => {
+          const item = document.createElement("button");
+          item.className = "catch-item";
+          const roll = Math.random();
+          let type = "bolt";
+          if (roll < 0.22) { type = "bomb"; item.textContent = "💣"; item.style.borderColor = "#ef4444"; }
+          else if (roll < 0.55) { type = "battery"; item.textContent = "🔋"; item.style.borderColor = "#10b981"; }
+          else { type = "bolt"; item.textContent = "🔩"; item.style.borderColor = "#f59e0b"; }
+
+          const maxX = Math.max(10, el.catchArena.clientWidth - 56);
+          const x = Math.random() * maxX;
+          let y = -48;
+          item.style.left = x + "px";
+          item.style.top = y + "px";
+          el.catchArena.appendChild(item);
+
+          const speed = 2.2 + Math.random() * 2.2;
+          const fall = setInterval(() => {
+            if (!catchTimerId) { clearInterval(fall); item.remove(); return; }
+            y += speed;
+            item.style.top = y + "px";
+            if (y > el.catchArena.clientHeight + 10) {
+              clearInterval(fall);
+              item.remove();
+            }
+          }, 16);
+
+          item.addEventListener("pointerdown", e => {
+            e.preventDefault();
+            clearInterval(fall);
+            item.remove();
+            if (type === "bomb") {
+              catchPoints = Math.max(0, catchPoints - 3);
+              SFX.hit();
+            } else if (type === "battery") {
+              catchPoints += 4;
+              SFX.heal();
+            } else {
+              catchPoints += 2;
+              SFX.bolt();
+            }
+            el.catchScore.textContent = catchPoints;
+          });
+        }, 620);
+      }
+
+      // --- MINIJUEGO 3: SECUENCIA NEÓN (SIMÓN DICE) ---
+      const SIMON_TONES = [261.6, 329.6, 392.0, 523.2];
+      let simonSeq = [];
+      let simonPlayerIdx = 0;
+      let simonPlayingSeq = false;
+      let simonActive = false;
+
+      function openSimonGame() {
+        ensureAudio();
+        el.arcadeScreen.classList.add("hidden");
+        el.simonScreen.classList.remove("hidden");
+        simonActive = false;
+        el.simonRound.textContent = "0";
+        el.simonStatus.textContent = "¡Listo!";
+        el.btnStartSimonRound.classList.remove("hidden");
+      }
+
+      function flashSimonPad(idx) {
+        const pad = el.simonScreen.querySelector(`.simon-${idx}`);
+        if (!pad) return;
+        pad.classList.add("active");
+        playTone(SIMON_TONES[idx], SIMON_TONES[idx], 0.25, "triangle", 0.14);
+        setTimeout(() => pad.classList.remove("active"), 320);
+      }
+
+      function startSimonRound() {
+        ensureAudio();
+        simonSeq = [];
+        simonActive = true;
+        el.btnStartSimonRound.classList.add("hidden");
+        nextSimonStep();
+      }
+
+      function nextSimonStep() {
+        simonPlayerIdx = 0;
+        simonPlayingSeq = true;
+        simonSeq.push(Math.floor(Math.random() * 4));
+        el.simonRound.textContent = simonSeq.length;
+        el.simonStatus.textContent = "Observa...";
+        simonSeq.forEach((padIdx, i) => {
+          setTimeout(() => {
+            flashSimonPad(padIdx);
+            if (i === simonSeq.length - 1) {
+              setTimeout(() => {
+                simonPlayingSeq = false;
+                el.simonStatus.textContent = "¡Tu turno!";
+              }, 380);
+            }
+          }, (i + 1) * 560);
+        });
+      }
+
+      document.querySelectorAll(".simon-pad").forEach(pad => {
+        pad.addEventListener("pointerdown", e => {
+          e.preventDefault();
+          if (!simonActive || simonPlayingSeq) return;
+          const idx = Number(pad.dataset.pad);
+          flashSimonPad(idx);
+          if (idx === simonSeq[simonPlayerIdx]) {
+            simonPlayerIdx++;
+            if (simonPlayerIdx >= simonSeq.length) {
+              const reward = 5;
+              save.bolts += reward;
+              persistSave();
+              syncTopUI();
+              el.simonStatus.textContent = `¡Bien! +${reward} 🔩`;
+              setTimeout(nextSimonStep, 750);
+            }
+          } else {
+            simonActive = false;
+            SFX.hit();
+            el.simonStatus.textContent = "¡Oops! Intenta otra vez";
+            el.btnStartSimonRound.classList.remove("hidden");
+          }
+        });
+      });
+
+      // --- MINIJUEGO 4: RETO MATEMÁTICO ROBOT ---
+      let mathHits = 0;
+      let mathEarned = 0;
+      let mathTotal = 5;
+      let mathCorrect = 0;
+
+      function openMathGame() {
+        ensureAudio();
+        el.arcadeScreen.classList.add("hidden");
+        el.mathScreen.classList.remove("hidden");
+        startMathRound();
+      }
+
+      function startMathRound() {
+        mathHits = 0;
+        mathEarned = 0;
+        el.btnNextMath.classList.add("hidden");
+        el.mathScore.textContent = `0/${mathTotal}`;
+        el.mathReward.textContent = "+0";
+        nextMathQuestion();
+      }
+
+      function nextMathQuestion() {
+        const maxNum = save.difficulty === "easy" ? 6 : save.difficulty === "normal" ? 12 : 20;
+        const isSub = save.difficulty !== "easy" && Math.random() < 0.4;
+        let a = Math.floor(Math.random() * maxNum) + 1;
+        let b = Math.floor(Math.random() * maxNum) + 1;
+        if (isSub && b > a) [a, b] = [b, a];
+        mathCorrect = isSub ? a - b : a + b;
+        el.mathQuestion.textContent = `${a} ${isSub ? "-" : "+"} ${b} = ?`;
+
+        const opts = new Set([mathCorrect]);
+        while (opts.size < 4) {
+          const wrong = Math.max(0, mathCorrect + Math.floor(Math.random() * 7) - 3);
+          opts.add(wrong);
+        }
+        el.mathOptions.innerHTML = "";
+        Array.from(opts).sort(() => Math.random() - 0.5).forEach(val => {
+          const btn = document.createElement("button");
+          btn.className = "math-btn";
+          btn.textContent = val;
+          btn.addEventListener("click", () => {
+            if (val === mathCorrect) {
+              SFX.bolt();
+              mathHits++;
+              mathEarned += 6;
+              el.mathScore.textContent = `${mathHits}/${mathTotal}`;
+              el.mathReward.textContent = `+${mathEarned}`;
+              if (mathHits >= mathTotal) {
+                save.bolts += mathEarned;
+                persistSave();
+                syncTopUI();
+                SFX.victory();
+                spawnConfetti(90);
+                el.mathQuestion.textContent = `🎉 +${mathEarned} 🔩`;
+                el.mathOptions.innerHTML = "";
+                el.btnNextMath.classList.remove("hidden");
+                showNotice(`🎉 ¡EXCELENTE! +${mathEarned} TUERCAS`);
+              } else {
+                nextMathQuestion();
+              }
+            } else {
+              SFX.hit();
+              btn.style.borderColor = "#ef4444";
+              btn.style.opacity = "0.5";
+            }
+          });
+          el.mathOptions.appendChild(btn);
+        });
+      }
+
+      // --- MINIJUEGO 5: PELEA ROBOT 1v1 ---
+      let fPlayerHp = 100;
+      let fEnemyHp = 100;
+      let fShield = false;
+      let fSuperReady = true;
+
+      function openFightGame() {
+        ensureAudio();
+        el.arcadeScreen.classList.add("hidden");
+        el.fightScreen.classList.remove("hidden");
+        resetFight();
+      }
+
+      function resetFight() {
+        fPlayerHp = 100;
+        fEnemyHp = 100;
+        fShield = false;
+        fSuperReady = true;
+        el.fightActions.classList.remove("hidden");
+        el.btnRestartFight.classList.add("hidden");
+        el.fightStatus.textContent = "¡Elige tu ataque!";
+        updateFightUI();
+      }
+
+      function updateFightUI() {
+        el.fightPlayerHp.style.width = Math.max(0, fPlayerHp) + "%";
+        el.fightEnemyHp.style.width = Math.max(0, fEnemyHp) + "%";
+        el.fightPlayerHpTxt.textContent = Math.max(0, fPlayerHp);
+        el.fightEnemyHpTxt.textContent = Math.max(0, fEnemyHp);
+      }
+
+      el.fightActions.querySelectorAll("button").forEach(btn => {
+        btn.addEventListener("click", () => {
+          if (fPlayerHp <= 0 || fEnemyHp <= 0) return;
+          const move = btn.dataset.move;
+          let dmg = 0;
+          if (move === "punch") { dmg = 18; SFX.hit(); el.fightStatus.textContent = "¡Puñetazo metálico! -18"; }
+          else if (move === "laser") { dmg = 24; SFX.shoot("laser"); el.fightStatus.textContent = "¡Láser directo! -24"; }
+          else if (move === "shield") { fShield = true; SFX.heal(); el.fightStatus.textContent = "🛡️ ¡Escudo activo!"; }
+          else if (move === "super") {
+            if (!fSuperReady) { el.fightStatus.textContent = "Súper ya usado"; return; }
+            dmg = 40; fSuperReady = false; SFX.explosion(); el.fightStatus.textContent = "💥 ¡SÚPER ATAQUE! -40";
+          }
+          fEnemyHp = Math.max(0, fEnemyHp - dmg);
+          updateFightUI();
+          if (fEnemyHp <= 0) {
+            const reward = 30;
+            save.bolts += reward;
+            persistSave();
+            syncTopUI();
+            SFX.victory();
+            spawnConfetti(100);
+            el.fightStatus.textContent = `🎉 ¡GANASTE! +${reward} 🔩`;
+            el.fightActions.classList.add("hidden");
+            el.btnRestartFight.classList.remove("hidden");
+            showNotice(`🎉 ¡GANASTE LA PELEA! +${reward} TUERCAS`);
+            return;
+          }
+          setTimeout(() => {
+            if (fEnemyHp <= 0) return;
+            const eDmg = fShield ? 4 : (10 + Math.floor(Math.random() * 11));
+            fShield = false;
+            fPlayerHp = Math.max(0, fPlayerHp - eDmg);
+            SFX.hit();
+            el.fightStatus.textContent = `Rival te atacó: -${eDmg}`;
+            updateFightUI();
+            if (fPlayerHp <= 0) {
+              el.fightStatus.textContent = "¡Casi ganas! Intenta otra vez";
+              el.fightActions.classList.add("hidden");
+              el.btnRestartFight.classList.remove("hidden");
+            }
+          }, 420);
+        });
+      });
+
+      // --- MINIJUEGO 6: CARRERA ROBOT (3 CARRILES) ---
+      const rCtx = el.raceCanvas.getContext("2d");
+      let raceTimerId = null;
+      let raceLoopId = null;
+      let raceLane = 1; // 0, 1, 2
+      let raceItems = [];
+      let raceTimeLeft = 25;
+      let racePoints = 0;
+
+      function stopRaceGame() {
+        if (raceTimerId) { clearInterval(raceTimerId); raceTimerId = null; }
+        if (raceLoopId) { cancelAnimationFrame(raceLoopId); raceLoopId = null; }
+      }
+
+      function openRaceGame() {
+        ensureAudio();
+        stopRaceGame();
+        el.arcadeScreen.classList.add("hidden");
+        el.raceScreen.classList.remove("hidden");
+        el.btnStartRaceRound.classList.remove("hidden");
+        raceLane = 1;
+        raceItems = [];
+        el.raceTime.textContent = "25";
+        el.raceScore.textContent = "0";
+        drawRaceFrame();
+      }
+
+      function drawRaceFrame() {
+        const cw = el.raceCanvas.width;
+        const ch = el.raceCanvas.height;
+        rCtx.fillStyle = "#0f172a";
+        rCtx.fillRect(0, 0, cw, ch);
+        const lw = cw / 3;
+        rCtx.strokeStyle = "#334155";
+        rCtx.lineWidth = 3;
+        rCtx.setLineDash([16, 14]);
+        for (let i = 1; i < 3; i++) {
+          rCtx.beginPath();
+          rCtx.moveTo(i * lw, 0);
+          rCtx.lineTo(i * lw, ch);
+          rCtx.stroke();
+        }
+        rCtx.setLineDash([]);
+        rCtx.font = "36px sans-serif";
+        rCtx.textAlign = "center";
+        rCtx.textBaseline = "middle";
+        raceItems.forEach(it => {
+          rCtx.fillText(it.kind === "bolt" ? "🔩" : "🚧", it.lane * lw + lw / 2, it.y);
+        });
+        rCtx.fillText("🏎️", raceLane * lw + lw / 2, ch - 36);
+      }
+
+      function startRaceRound() {
+        stopRaceGame();
+        el.btnStartRaceRound.classList.add("hidden");
+        raceLane = 1;
+        raceItems = [];
+        raceTimeLeft = 25;
+        racePoints = 0;
+        el.raceTime.textContent = raceTimeLeft;
+        el.raceScore.textContent = "0";
+
+        raceTimerId = setInterval(() => {
+          raceTimeLeft--;
+          el.raceTime.textContent = raceTimeLeft;
+          if (Math.random() < 0.85) {
+            raceItems.push({
+              lane: Math.floor(Math.random() * 3),
+              y: -24,
+              kind: Math.random() < 0.55 ? "bolt" : "cone"
+            });
+          }
+          if (raceTimeLeft <= 0) {
+            stopRaceGame();
+            el.btnStartRaceRound.classList.remove("hidden");
+            if (racePoints > 0) {
+              save.bolts += racePoints;
+              persistSave();
+              syncTopUI();
+              SFX.victory();
+              spawnConfetti(80);
+              showNotice(`🎉 ¡CARRERA! +${racePoints} TUERCAS`);
+            }
+          }
+        }, 1000);
+
+        const step = () => {
+          if (!raceTimerId) return;
+          for (let i = raceItems.length - 1; i >= 0; i--) {
+            const it = raceItems[i];
+            it.y += 3.6;
+            if (it.lane === raceLane && it.y > 195 && it.y < 245) {
+              if (it.kind === "bolt") { racePoints += 4; SFX.bolt(); }
+              else { racePoints = Math.max(0, racePoints - 2); SFX.hit(); }
+              el.raceScore.textContent = racePoints;
+              raceItems.splice(i, 1);
+              continue;
+            }
+            if (it.y > 280) raceItems.splice(i, 1);
+          }
+          drawRaceFrame();
+          raceLoopId = requestAnimationFrame(step);
+        };
+        raceLoopId = requestAnimationFrame(step);
+      }
+
+      // --- MINIJUEGO 7: GOLPEA AL DRON ---
+      let whackTimerId = null;
+      let whackPopId = null;
+      let whackTimeLeft = 20;
+      let whackPoints = 0;
+
+      function stopWhackGame() {
+        if (whackTimerId) { clearInterval(whackTimerId); whackTimerId = null; }
+        if (whackPopId) { clearInterval(whackPopId); whackPopId = null; }
+      }
+
+      function openWhackGame() {
+        ensureAudio();
+        stopWhackGame();
+        el.arcadeScreen.classList.add("hidden");
+        el.whackScreen.classList.remove("hidden");
+        el.whackGrid.innerHTML = "";
+        for (let i = 0; i < 9; i++) {
+          const btn = document.createElement("button");
+          btn.className = "whack-hole";
+          btn.addEventListener("pointerdown", e => {
+            e.preventDefault();
+            if (!btn.classList.contains("active")) return;
+            btn.classList.remove("active");
+            btn.textContent = "";
+            whackPoints += 3;
+            el.whackScore.textContent = whackPoints;
+            SFX.bolt();
+          });
+          el.whackGrid.appendChild(btn);
+        }
+        el.whackTime.textContent = "20";
+        el.whackScore.textContent = "0";
+        el.btnStartWhackRound.classList.remove("hidden");
+      }
+
+      function startWhackRound() {
+        stopWhackGame();
+        el.btnStartWhackRound.classList.add("hidden");
+        whackTimeLeft = 20;
+        whackPoints = 0;
+        el.whackTime.textContent = whackTimeLeft;
+        el.whackScore.textContent = "0";
+        const holes = Array.from(el.whackGrid.children);
+
+        whackTimerId = setInterval(() => {
+          whackTimeLeft--;
+          el.whackTime.textContent = whackTimeLeft;
+          if (whackTimeLeft <= 0) {
+            stopWhackGame();
+            holes.forEach(h => { h.classList.remove("active"); h.textContent = ""; });
+            el.btnStartWhackRound.classList.remove("hidden");
+            if (whackPoints > 0) {
+              save.bolts += whackPoints;
+              persistSave();
+              syncTopUI();
+              SFX.victory();
+              spawnConfetti(80);
+              showNotice(`🎉 ¡DRONES! +${whackPoints} TUERCAS`);
+            }
+          }
+        }, 1000);
+
+        whackPopId = setInterval(() => {
+          holes.forEach(h => { h.classList.remove("active"); h.textContent = ""; });
+          const pick = holes[Math.floor(Math.random() * holes.length)];
+          pick.classList.add("active");
+          pick.textContent = "👾";
+        }, 720);
+      }
+
+      // --- MINIJUEGO 8: COLORES RÁPIDOS ---
+      const COLOR_GAME_LIST = [
+        { name: "ROJO", hex: "#ef4444" },
+        { name: "AZUL", hex: "#3b82f6" },
+        { name: "VERDE", hex: "#10b981" },
+        { name: "AMARILLO", hex: "#f59e0b" }
+      ];
+      let cHits = 0;
+      let cEarned = 0;
+      let cTarget = null;
+
+      function openColorsGame() {
+        ensureAudio();
+        el.arcadeScreen.classList.add("hidden");
+        el.colorsScreen.classList.remove("hidden");
+        startColorsRound();
+      }
+
+      function startColorsRound() {
+        cHits = 0;
+        cEarned = 0;
+        el.btnNextColors.classList.add("hidden");
+        el.colorsScore.textContent = "0/6";
+        el.colorsReward.textContent = "+0";
+        nextColorPrompt();
+      }
+
+      function nextColorPrompt() {
+        cTarget = COLOR_GAME_LIST[Math.floor(Math.random() * COLOR_GAME_LIST.length)];
+        el.colorPrompt.textContent = cTarget.name;
+        el.colorPrompt.style.color = cTarget.hex;
+        el.colorBtns.innerHTML = "";
+        COLOR_GAME_LIST.forEach(c => {
+          const btn = document.createElement("button");
+          btn.className = "btn";
+          btn.style.background = c.hex;
+          btn.style.color = "#fff";
+          btn.style.padding = "16px";
+          btn.textContent = c.name;
+          btn.addEventListener("click", () => {
+            if (c.name === cTarget.name) {
+              SFX.bolt();
+              cHits++;
+              cEarned += 5;
+              el.colorsScore.textContent = `${cHits}/6`;
+              el.colorsReward.textContent = `+${cEarned}`;
+              if (cHits >= 6) {
+                save.bolts += cEarned;
+                persistSave();
+                syncTopUI();
+                SFX.victory();
+                spawnConfetti(90);
+                el.colorPrompt.textContent = `🎉 +${cEarned} 🔩`;
+                el.colorBtns.innerHTML = "";
+                el.btnNextColors.classList.remove("hidden");
+                showNotice(`🎉 ¡PERFECTO! +${cEarned} TUERCAS`);
+              } else {
+                nextColorPrompt();
+              }
+            } else {
+              SFX.hit();
+            }
+          });
+          el.colorBtns.appendChild(btn);
+        });
+      }
+
+      /* =========================================================
+         7. LÓGICA PRINCIPAL DE PARTIDA
+         ========================================================= */
+      function startGame() {
+        ensureAudio();
+        const diff = DIFFICULTIES[save.difficulty];
+        const torso = getEquippedPart("torso");
+        const legs = getEquippedPart("legs");
+
+        state = "playing";
+        el.menuScreen.classList.add("hidden");
+        el.workshopScreen.classList.add("hidden");
+        el.pauseScreen.classList.add("hidden");
+        el.gameOverScreen.classList.add("hidden");
+        el.globalTopBar.classList.add("hidden");
+        el.hud.classList.remove("hidden");
+        el.bossBarWrap.classList.add("hidden");
+
+        run = {
+          dist: 0,
+          level: 1,
+          boltsEarned: 0,
+          kills: 0,
+          scrollX: 0,
+          baseSpeed: 290 * diff.speedMult * legs.speed,
+          speed: 290 * diff.speedMult * legs.speed,
+          nextSpawn: 1.0,
+          nextBoltSpawn: 0.6,
+          nextBossDist: diff.bossEveryDist,
+          shake: 0,
+          hitFlash: 0,
+          bgPhase: 0
+        };
+
+        const maxHp = Math.round(torso.hp * diff.hpMult);
+        player = {
+          x: Math.max(70, Math.min(130, W * 0.16)),
+          y: GROUND_Y - 68,
+          w: 44,
+          h: 68,
+          vy: 0,
+          grounded: true,
+          jumpsLeft: legs.jumps,
+          hp: maxHp,
+          maxHp,
+          nitro: 20,
+          nitroActive: 0,
+          shootCooldown: 0,
+          invuln: 0,
+          recoil: 0
+        };
+
+        bullets = [];
+        enemyBullets = [];
+        enemies = [];
+        pickups = [];
+        particles = [];
+        boss = null;
+        input.shooting = false;
+        showToast("¡A CORRER!");
+        updateHUD();
+      }
+
+      function doJump() {
+        if (state !== "playing") return;
+        const legs = getEquippedPart("legs");
+        const diff = DIFFICULTIES[save.difficulty];
+        if (player.grounded || player.jumpsLeft > 0) {
+          const force = (diff.assistedJump ? 640 : 600) * legs.jumpForce;
+          player.vy = -force;
+          player.grounded = false;
+          player.jumpsLeft = Math.max(0, player.jumpsLeft - 1);
+          SFX.jump();
+          spawnBurst(player.x, player.y + player.h, 8, "#38bdf8", 120);
+        }
+      }
+
+      function activateNitro() {
+        if (state !== "playing") return;
+        if (player.nitro >= 100 && player.nitroActive <= 0) {
+          player.nitro = 0;
+          player.nitroActive = 5.0; // 5 segundos de escudo + turbo
+          SFX.nitro();
+          showToast("⚡ ¡NITRO ESCUDO! ⚡");
+          spawnBurst(player.x, player.y + player.h / 2, 22, "#22d3ee", 240);
+        }
+      }
+
+      function shootWeapon() {
+        const weapon = getEquippedPart("weapon");
+        const head = getEquippedPart("head");
+        const isCrit = Math.random() < head.crit;
+        const dmg = Math.round(weapon.dmg * (isCrit ? 1.65 : 1));
+        const sx = player.x + 34;
+        const sy = player.y + 30;
+
+        player.shootCooldown = player.nitroActive > 0 ? weapon.fireRate * 0.65 : weapon.fireRate;
+        player.recoil = 7;
+        SFX.shoot(weapon.kind);
+
+        if (weapon.kind === "tri") {
+          [-130, 0, 130].forEach(vy => {
+            bullets.push({ x: sx, y: sy, vx: 760, vy, r: 6, dmg, kind: "laser", crit: isCrit });
+          });
+        } else if (weapon.kind === "plasma") {
+          bullets.push({ x: sx, y: sy, vx: 620, vy: 0, r: 12, dmg, kind: "plasma", crit: isCrit });
+        } else if (weapon.kind === "missile") {
+          bullets.push({ x: sx, y: sy, vx: 520, vy: 0, r: 10, dmg, kind: "missile", crit: isCrit, splash: 85 });
+        } else {
+          bullets.push({ x: sx, y: sy, vx: 820, vy: 0, r: 6, dmg, kind: "laser", crit: isCrit });
+        }
+      }
+
+      function spawnBurst(x, y, count, color, speed = 180) {
+        for (let i = 0; i < count; i++) {
+          const ang = Math.random() * Math.PI * 2;
+          const spd = (0.3 + Math.random() * 0.7) * speed;
+          particles.push({
+            x, y,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd - 40,
+            life: 0.25 + Math.random() * 0.35,
+            maxLife: 0.6,
+            r: 2 + Math.random() * 4,
+            color
+          });
+        }
+      }
+
+      function spawnConfetti(count = 75) {
+        const palette = ["#fde047", "#38bdf8", "#f472b6", "#4ade80", "#fb923c", "#a78bfa", "#ffffff"];
+        for (let i = 0; i < count; i++) {
+          confetti.push({
+            x: Math.random() * W,
+            y: -20 - Math.random() * (H * 0.4),
+            vx: (Math.random() - 0.5) * 180,
+            vy: 140 + Math.random() * 220,
+            w: 7 + Math.random() * 6,
+            h: 4 + Math.random() * 4,
+            rot: Math.random() * Math.PI * 2,
+            vRot: (Math.random() - 0.5) * 12,
+            color: palette[Math.floor(Math.random() * palette.length)],
+            life: 2.2 + Math.random() * 1.4
+          });
+        }
+      }
+
+      function spawnBoss() {
+        const diff = DIFFICULTIES[save.difficulty];
+        const maxHp = Math.round((260 + run.level * 120) * diff.enemyHpMult);
+        boss = {
+          name: `MECA-TITÁN MK-${run.level}`,
+          x: W + 110,
+          targetX: W - Math.min(180, W * 0.24),
+          y: GROUND_Y - 126,
+          w: 98,
+          h: 118,
+          hp: maxHp,
+          maxHp,
+          shootT: 1.6,
+          phase: 0
+        };
+        el.bossName.textContent = boss.name;
+        el.bossBarWrap.classList.remove("hidden");
+        el.bossBarFill.style.width = "100%";
+        showToast(`⚠️ ${boss.name} ⚠️`);
+      }
+
+      function damagePlayer(rawDmg) {
+        if (player.invuln > 0 || player.nitroActive > 0) return;
+        const diff = DIFFICULTIES[save.difficulty];
+        const head = getEquippedPart("head");
+        const dmg = Math.max(4, Math.round(rawDmg * diff.damageTakenMult * (1 - head.shield)));
+        player.hp = Math.max(0, player.hp - dmg);
+        player.invuln = 0.75;
+        run.shake = 10;
+        run.hitFlash = 0.25;
+        SFX.hit();
+        spawnBurst(player.x, player.y + player.h / 2, 12, "#ef4444", 180);
+        if (player.hp <= 0) {
+          endGame(false);
+        }
+      }
+
+      function endGame(isVictory = false) {
+        state = "gameover";
+        if (isVictory) {
+          SFX.victory();
+          el.goTitle.textContent = "🏆 ¡GANASTE! ¡VICTORIA!";
+          el.goTitle.style.color = "#fde047";
+        } else {
+          SFX.explosion();
+          el.goTitle.textContent = "¡ROBOT DAÑADO!";
+          el.goTitle.style.color = "#fb7185";
+        }
+        save.bolts += run.boltsEarned;
+        const isRecord = run.dist > save.bestDist;
+        if (isRecord) save.bestDist = run.dist;
+        persistSave();
+        syncTopUI();
+
+        el.hud.classList.add("hidden");
+        el.gameOverScreen.classList.remove("hidden");
+        el.goDist.textContent = run.dist + "m";
+        el.goBest.textContent = save.bestDist + "m";
+        el.goBolts.textContent = "+" + run.boltsEarned;
+        el.goKills.textContent = run.kills;
+        el.goNewRecord.classList.toggle("hidden", !isRecord);
+      }
+
+      function updateHUD() {
+        el.hpBarFill.style.width = Math.max(0, (player.hp / player.maxHp) * 100) + "%";
+        el.hpBarText.textContent = `${Math.ceil(player.hp)} / ${player.maxHp}`;
+        el.nitroBarFill.style.width = player.nitroActive > 0
+          ? `${(player.nitroActive / 5) * 100}%`
+          : `${player.nitro}%`;
+        el.nitroBarText.textContent = player.nitroActive > 0
+          ? "ESCUDO ACTIVO"
+          : player.nitro >= 100 ? "¡NITRO LISTO!" : "NITRO";
+        el.btnNitro.classList.toggle("ready", player.nitro >= 100 && player.nitroActive <= 0);
+        el.hudDist.textContent = run.dist;
+        el.hudLevel.textContent = `${run.level}/${MAX_LEVEL}`;
+        el.hudBolts.textContent = run.boltsEarned;
+      }
+
+      function updateGame(dt) {
+        const diff = DIFFICULTIES[save.difficulty];
+        const torso = getEquippedPart("torso");
+        const legs = getEquippedPart("legs");
+
+        // Velocidad y distancia
+        const nitroMult = player.nitroActive > 0 ? 1.48 : 1.0;
+        run.speed = (run.baseSpeed + run.level * 14) * nitroMult;
+        run.scrollX += run.speed * dt;
+        run.dist = Math.floor(run.scrollX / 24);
+        run.bgPhase += dt * 0.03;
+
+        // Regeneración suave (modo fácil)
+        if (diff.hpRegen > 0 && player.hp < player.maxHp) {
+          player.hp = Math.min(player.maxHp, player.hp + diff.hpRegen * dt);
+        }
+
+        // Timers del jugador
+        if (player.invuln > 0) player.invuln -= dt;
+        if (player.recoil > 0) player.recoil = Math.max(0, player.recoil - dt * 35);
+        if (player.shootCooldown > 0) player.shootCooldown -= dt;
+        if (player.nitroActive > 0) {
+          player.nitroActive = Math.max(0, player.nitroActive - dt);
+        } else {
+          player.nitro = Math.min(100, player.nitro + dt * 4.5 * torso.nitroGain);
+        }
+        if (run.shake > 0) run.shake = Math.max(0, run.shake - dt * 28);
+        if (run.hitFlash > 0) run.hitFlash = Math.max(0, run.hitFlash - dt);
+
+        // Física de salto
+        player.vy += 1550 * dt;
+        player.y += player.vy * dt;
+        if (player.y >= GROUND_Y - player.h) {
+          player.y = GROUND_Y - player.h;
+          player.vy = 0;
+          player.grounded = true;
+          player.jumpsLeft = legs.jumps;
+        }
+
+        // Disparo continuo si se mantiene presionado
+        if (input.shooting && player.shootCooldown <= 0) {
+          shootWeapon();
+        }
+
+        // Aparición de Jefe o enemigos
+        if (!boss && run.dist >= run.nextBossDist) {
+          spawnBoss();
+        }
+
+        if (!boss) {
+          run.nextSpawn -= dt;
+          if (run.nextSpawn <= 0) {
+            spawnEnemy();
+            run.nextSpawn = (1.35 + Math.random() * 0.85) * diff.spawnRateMult / (1 + (run.level - 1) * 0.08);
+          }
+        }
+
+        // Aparición de tuercas y baterías
+        run.nextBoltSpawn -= dt;
+        if (run.nextBoltSpawn <= 0) {
+          const isBattery = Math.random() < 0.14;
+          pickups.push({
+            type: isBattery ? "battery" : "bolt",
+            x: W + 30,
+            y: GROUND_Y - 36 - Math.random() * 115,
+            r: 13
+          });
+          run.nextBoltSpawn = 0.75 + Math.random() * 0.75;
+        }
+
+        // Actualizar balas del jugador
+        for (let i = bullets.length - 1; i >= 0; i--) {
+          const b = bullets[i];
+          b.x += b.vx * dt;
+          b.y += b.vy * dt;
+          if (b.x > W + 40 || b.y < -40 || b.y > H + 40) {
+            bullets.splice(i, 1);
+            continue;
+          }
+
+          let hit = false;
+          // Colisión con Jefe
+          if (boss && rectHitCircle(boss.x - boss.w / 2, boss.y, boss.w, boss.h, b.x, b.y, b.r)) {
+            boss.hp -= b.dmg;
+            hit = true;
+            spawnBurst(b.x, b.y, b.kind === "missile" ? 16 : 6, b.crit ? "#fde047" : "#fb923c", 160);
+            if (b.kind === "missile") run.shake = 5;
+            el.bossBarFill.style.width = Math.max(0, (boss.hp / boss.maxHp) * 100) + "%";
+            if (boss.hp <= 0) {
+              SFX.explosion();
+              run.shake = 18;
+              spawnBurst(boss.x, boss.y + boss.h / 2, 42, "#fb923c", 300);
+              const bonus = Math.round((35 + run.level * 15) * diff.boltRewardMult);
+              run.boltsEarned += bonus;
+              run.kills += 1;
+              boss = null;
+              el.bossBarWrap.classList.add("hidden");
+              if (run.level >= MAX_LEVEL) {
+                run.boltsEarned += 100; // Premio gordo de victoria
+                spawnConfetti(140);
+                endGame(true);
+              } else {
+                SFX.victory();
+                spawnConfetti(80);
+                run.level += 1;
+                run.nextBossDist = run.dist + diff.bossEveryDist;
+                showToast(`🎉 ¡NIVEL ${run.level}! +${bonus} 🔩 🎉`);
+              }
+            }
+          }
+
+          if (hit) bullets.splice(i, 1);
+        }
+
+        // Actualizar enemigos
+        for (let i = enemies.length - 1; i >= 0; i--) {
+          const e = enemies[i];
+          e.x += (-run.speed + e.vx) * dt;
+          e.phase += dt * 4;
+          if (e.type === "drone") {
+            e.y += Math.sin(e.phase) * 35 * dt;
+          }
+          e.shootT -= dt;
+          if (e.shootT <= 0 && e.x < W - 20 && e.x > player.x + 80) {
+            enemyBullets.push({
+              x: e.x - e.w / 2,
+              y: e.y + e.h / 2,
+              vx: -280 * diff.enemySpeedMult - run.speed * 0.35,
+              vy: 0,
+              r: 6
+            });
+            e.shootT = 1.9 + Math.random() * 1.1;
+          }
+          // Choque con jugador
+          if (rectHitRect(player.x - 18, player.y + 8, 36, player.h - 10, e.x - e.w / 2, e.y, e.w, e.h)) {
+            if (player.nitroActive > 0) {
+              SFX.explosion();
+              spawnBurst(e.x, e.y + e.h / 2, 16, "#22d3ee", 220);
+              run.kills += 1;
+              run.boltsEarned += Math.round(4 * diff.boltRewardMult);
+              enemies.splice(i, 1);
+              continue;
+            } else {
+              damagePlayer(18);
+              enemies.splice(i, 1);
+              continue;
+            }
+          }
+          if (e.x < -80) enemies.splice(i, 1);
+        }
+
+        // Actualizar Jefe
+        if (boss) {
+          boss.phase += dt * 2.6;
+          if (boss.x > boss.targetX) boss.x -= 140 * dt;
+          boss.y = (GROUND_Y - 126) + Math.sin(boss.phase) * 18;
+          boss.shootT -= dt;
+          if (boss.shootT <= 0) {
+            const by = boss.y + 42;
+            enemyBullets.push({ x: boss.x - boss.w / 2, y: by, vx: -360 * diff.enemySpeedMult, vy: 0, r: 9 });
+            if (run.level >= 2 || save.difficulty === "hard") {
+              enemyBullets.push({ x: boss.x - boss.w / 2, y: by, vx: -330 * diff.enemySpeedMult, vy: 110, r: 7 });
+            }
+            boss.shootT = Math.max(0.85, 1.55 - run.level * 0.08);
+          }
+        }
+
+        // Balas enemigas
+        for (let i = enemyBullets.length - 1; i >= 0; i--) {
+          const eb = enemyBullets[i];
+          eb.x += eb.vx * dt;
+          eb.y += eb.vy * dt;
+          if (rectHitCircle(player.x - 16, player.y + 8, 32, player.h - 10, eb.x, eb.y, eb.r)) {
+            damagePlayer(14);
+            enemyBullets.splice(i, 1);
+            continue;
+          }
+          if (eb.x < -30) enemyBullets.splice(i, 1);
+        }
+
+        // Pickups (tuercas y baterías)
+        for (let i = pickups.length - 1; i >= 0; i--) {
+          const p = pickups[i];
+          p.x -= run.speed * dt;
+          if (rectHitCircle(player.x - 22, player.y, 44, player.h, p.x, p.y, p.r + 8)) {
+            if (p.type === "battery") {
+              player.hp = Math.min(player.maxHp, player.hp + Math.round(player.maxHp * 0.25));
+              player.nitro = Math.min(100, player.nitro + 25);
+              SFX.heal();
+              spawnBurst(p.x, p.y, 10, "#10b981", 130);
+            } else {
+              run.boltsEarned += Math.round(2 * diff.boltRewardMult);
+              player.nitro = Math.min(100, player.nitro + 4 * torso.nitroGain);
+              SFX.bolt();
+              spawnBurst(p.x, p.y, 6, "#fbbf24", 100);
+            }
+            pickups.splice(i, 1);
+            continue;
+          }
+          if (p.x < -40) pickups.splice(i, 1);
+        }
+
+        // Partículas
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const pt = particles[i];
+          pt.x += pt.vx * dt;
+          pt.y += pt.vy * dt;
+          pt.vy += 320 * dt;
+          pt.life -= dt;
+          if (pt.life <= 0) particles.splice(i, 1);
+        }
+
+        // Confeti de celebración
+        for (let i = confetti.length - 1; i >= 0; i--) {
+          const cf = confetti[i];
+          cf.x += cf.vx * dt;
+          cf.y += cf.vy * dt;
+          cf.vy += 90 * dt;
+          cf.rot += cf.vRot * dt;
+          cf.life -= dt;
+          if (cf.life <= 0 || cf.y > H + 30) confetti.splice(i, 1);
+        }
+
+        updateHUD();
+      }
+
+      function rectHitCircle(rx, ry, rw, rh, cx, cy, cr) {
+        const nx = Math.max(rx, Math.min(cx, rx + rw));
+        const ny = Math.max(ry, Math.min(cy, ry + rh));
+        const dx = cx - nx;
+        const dy = cy - ny;
+        return dx * dx + dy * dy <= cr * cr;
+      }
+
+      function rectHitRect(ax, ay, aw, ah, bx, by, bw, bh) {
+        return ax < bx + bw && ax + aw > bx && ay < by + bh && ay + ah > by;
+      }
+
+      /* =========================================================
+         8. RENDERIZADO DEL MUNDO (PARALLAX + CICLO DÍA/TARDE/NOCHE)
+         ========================================================= */
+      function drawBackground(scrollX, phase) {
+        // Ciclo día / atardecer / noche suave
+        const cycle = (run.level - 1) % 3;
+        const sky = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
+        if (cycle === 0) {
+          sky.addColorStop(0, "#0c4a6e");
+          sky.addColorStop(1, "#1e293b");
+        } else if (cycle === 1) {
+          sky.addColorStop(0, "#4c1d95");
+          sky.addColorStop(0.6, "#9d174d");
+          sky.addColorStop(1, "#f59e0b");
+        } else {
+          sky.addColorStop(0, "#020617");
+          sky.addColorStop(1, "#0f172a");
+        }
+        ctx.fillStyle = sky;
+        ctx.fillRect(0, 0, W, GROUND_Y);
+
+        // Estrellas / luces lejanas
+        ctx.fillStyle = "rgba(255,255,255,0.45)";
+        for (let i = 0; i < 18; i++) {
+          const sx = ((i * 97 - scrollX * 0.04) % (W + 40) + (W + 40)) % (W + 40) - 20;
+          const sy = (i * 53) % Math.max(80, GROUND_Y * 0.55);
+          ctx.fillRect(sx, sy, 2, 2);
+        }
+
+        // Edificios lejanos
+        ctx.fillStyle = "rgba(15, 23, 42, 0.72)";
+        const bW = 90;
+        const start1 = Math.floor((scrollX * 0.18) / bW) * bW;
+        for (let x = start1 - bW; x < start1 + W + bW * 2; x += bW) {
+          const h = 75 + ((Math.abs(x * 13) % 110));
+          const sx = x - scrollX * 0.18;
+          ctx.fillRect(sx, GROUND_Y - h, bW - 8, h);
+        }
+
+        // Fábrica / grúas capa media
+        ctx.fillStyle = "#1e293b";
+        const mW = 120;
+        const start2 = Math.floor((scrollX * 0.42) / mW) * mW;
+        for (let x = start2 - mW; x < start2 + W + mW * 2; x += mW) {
+          const h = 45 + (Math.abs(x * 7) % 65);
+          const sx = x - scrollX * 0.42;
+          ctx.fillRect(sx, GROUND_Y - h, mW - 14, h);
+          ctx.fillStyle = "rgba(56, 189, 248, 0.35)";
+          ctx.fillRect(sx + 10, GROUND_Y - h + 12, 16, 10);
+          ctx.fillRect(sx + 36, GROUND_Y - h + 12, 16, 10);
+          ctx.fillStyle = "#1e293b";
+        }
+
+        // Suelo metálico
+        const gg = ctx.createLinearGradient(0, GROUND_Y, 0, H);
+        gg.addColorStop(0, "#334155");
+        gg.addColorStop(0.15, "#1e293b");
+        gg.addColorStop(1, "#090d16");
+        ctx.fillStyle = gg;
+        ctx.fillRect(0, GROUND_Y, W, H - GROUND_Y);
+
+        // Línea luminosa del suelo
+        ctx.fillStyle = "#06b6d4";
+        ctx.fillRect(0, GROUND_Y, W, 3);
+
+        // Marcas en movimiento en el piso
+        ctx.fillStyle = "#475569";
+        const tile = 64;
+        const offset = scrollX % tile;
+        for (let x = -offset; x < W + tile; x += tile) {
+          ctx.fillRect(x, GROUND_Y + 12, 28, 6);
+        }
+      }
+
+      function drawGame() {
+        ctx.save();
+        if (run.shake > 0) {
+          const dx = (Math.random() - 0.5) * run.shake;
+          const dy = (Math.random() - 0.5) * run.shake;
+          ctx.translate(dx, dy);
+        }
+
+        drawBackground(state === "playing" || state === "paused" ? run.scrollX : animTime * 60, run.bgPhase);
+
+        if (state === "playing" || state === "paused" || state === "gameover") {
+          // Pickups
+          pickups.forEach(p => {
+            if (p.type === "battery") {
+              ctx.fillStyle = "#10b981";
+              roundRect(ctx, p.x - 10, p.y - 13, 20, 26, 4);
+              ctx.fill();
+              ctx.fillStyle = "#a7f3d0";
+              ctx.fillRect(p.x - 5, p.y - 17, 10, 4);
+              ctx.fillStyle = "#fff";
+              ctx.font = "bold 14px sans-serif";
+              ctx.textAlign = "center";
+              ctx.fillText("+", p.x, p.y + 5);
+            } else {
+              // Tuerca dorada
+              ctx.save();
+              ctx.translate(p.x, p.y);
+              ctx.rotate(animTime * 3);
+              ctx.fillStyle = "#f59e0b";
+              ctx.strokeStyle = "#fef3c7";
+              ctx.lineWidth = 2;
+              ctx.beginPath();
+              for (let i = 0; i < 6; i++) {
+                const a = (i * Math.PI) / 3;
+                const px = Math.cos(a) * 12;
+                const py = Math.sin(a) * 12;
+                if (i === 0) ctx.moveTo(px, py);
+                else ctx.lineTo(px, py);
+              }
+              ctx.closePath();
+              ctx.fill();
+              ctx.stroke();
+              ctx.fillStyle = "#0f172a";
+              ctx.beginPath();
+              ctx.arc(0, 0, 4.5, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.restore();
+            }
+          });
+
+          // Enemigos
+          enemies.forEach(e => {
+            ctx.save();
+            ctx.translate(e.x, e.y);
+            if (e.type === "drone") {
+              ctx.fillStyle = "#ef4444";
+              roundRect(ctx, -e.w / 2, 0, e.w, e.h - 6, 8);
+              ctx.fill();
+              ctx.fillStyle = "#fde047";
+              ctx.fillRect(-e.w / 2 + 4, 8, 12, 8);
+              // Hélice
+              ctx.fillStyle = "#cbd5e1";
+              ctx.fillRect(-18 + Math.sin(animTime * 40) * 6, -5, 36, 3);
+            } else if (e.type === "walker") {
+              ctx.fillStyle = "#7f1d1d";
+              roundRect(ctx, -e.w / 2, 0, e.w, e.h - 10, 6);
+              ctx.fill();
+              ctx.fillStyle = "#ef4444";
+              ctx.fillRect(-e.w / 2 + 4, 10, 14, 10);
+              ctx.fillStyle = "#334155";
+              ctx.fillRect(-16, e.h - 12, 12, 12);
+              ctx.fillRect(4, e.h - 12, 12, 12);
+            } else {
+              // Torreta
+              ctx.fillStyle = "#475569";
+              roundRect(ctx, -18, 14, 36, 32, 6);
+              ctx.fill();
+              ctx.fillStyle = "#b91c1c";
+              ctx.beginPath();
+              ctx.arc(0, 16, 15, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.fillStyle = "#0f172a";
+              ctx.fillRect(-26, 12, 20, 8);
+            }
+            ctx.restore();
+          });
+
+          // Jefe Final
+          if (boss) {
+            ctx.save();
+            ctx.translate(boss.x, boss.y);
+            const bg = ctx.createLinearGradient(-48, 0, 48, boss.h);
+            bg.addColorStop(0, "#dc2626");
+            bg.addColorStop(1, "#450a0a");
+            ctx.fillStyle = bg;
+            roundRect(ctx, -boss.w / 2, 0, boss.w, boss.h, 14);
+            ctx.fill();
+            ctx.strokeStyle = "#fca5a5";
+            ctx.lineWidth = 3;
+            ctx.stroke();
+            // Ojo / reactor del jefe
+            ctx.fillStyle = "#fde047";
+            ctx.fillRect(-boss.w / 2 + 12, 24, 36, 14);
+            // Cañón
+            ctx.fillStyle = "#1e293b";
+            ctx.fillRect(-boss.w / 2 - 22, 42, 30, 18);
+            ctx.restore();
+          }
+
+          // Balas jugador
+          bullets.forEach(b => {
+            ctx.fillStyle = b.crit ? "#fde047" : b.kind === "plasma" ? "#c084fc" : b.kind === "missile" ? "#fb923c" : "#38bdf8";
+            ctx.beginPath();
+            ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+            ctx.fill();
+          });
+
+          // Balas enemigas
+          enemyBullets.forEach(eb => {
+            ctx.fillStyle = "#ef4444";
+            ctx.beginPath();
+            ctx.arc(eb.x, eb.y, eb.r, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = "#fef08a";
+            ctx.beginPath();
+            ctx.arc(eb.x, eb.y, eb.r * 0.45, 0, Math.PI * 2);
+            ctx.fill();
+          });
+
+          // Jugador
+          if (!(player.invuln > 0 && Math.floor(player.invuln * 20) % 2 === 0)) {
+            drawRobot(ctx, player.x, player.y + 34, 1.0, animTime, {
+              running: state === "playing",
+              grounded: player.grounded,
+              shielded: player.nitroActive > 0,
+              recoil: player.recoil,
+              shadow: true
+            });
+          }
+
+          // Partículas
+          particles.forEach(pt => {
+            ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+            ctx.fillStyle = pt.color;
+            ctx.beginPath();
+            ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
+            ctx.fill();
+          });
+          ctx.globalAlpha = 1;
+
+          // Confeti
+          confetti.forEach(cf => {
+            ctx.save();
+            ctx.globalAlpha = Math.min(1, cf.life);
+            ctx.translate(cf.x, cf.y);
+            ctx.rotate(cf.rot);
+            ctx.fillStyle = cf.color;
+            ctx.fillRect(-cf.w / 2, -cf.h / 2, cf.w, cf.h);
+            ctx.restore();
+          });
+        }
+
+        // Flash rojo al recibir daño
+        if (run.hitFlash > 0) {
+          ctx.fillStyle = `rgba(239, 68, 68, ${run.hitFlash * 1.1})`;
+          ctx.fillRect(0, 0, W, H);
+        }
+
+        ctx.restore();
+      }
+
+      function drawWorkshopPreview() {
+        pCtx.clearRect(0, 0, previewCanvas.width, previewCanvas.height);
+        drawRobot(pCtx, previewCanvas.width / 2, previewCanvas.height * 0.66, 1.45, animTime, {
+          running: true,
+          grounded: true,
+          shielded: false,
+          shadow: true
+        });
+      }
+
+      /* =========================================================
+         9. BUCLE PRINCIPAL (REQUEST ANIMATION FRAME)
+         ========================================================= */
+      function loop(now) {
+        if (!lastTime) lastTime = now;
+        const dt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
+        animTime += dt;
+
+        if (noticeTimer > 0) {
+          noticeTimer -= dt;
+          if (noticeTimer <= 0) el.shopNotice.classList.add("hidden");
+        }
+        if (toastTimer > 0) {
+          toastTimer -= dt;
+          if (toastTimer <= 0) el.toastBanner.classList.add("hidden");
+        }
+
+        if (state === "playing") updateGame(dt);
+        else {
+          for (let i = confetti.length - 1; i >= 0; i--) {
+            const cf = confetti[i];
+            cf.x += cf.vx * dt;
+            cf.y += cf.vy * dt;
+            cf.vy += 90 * dt;
+            cf.rot += cf.vRot * dt;
+            cf.life -= dt;
+            if (cf.life <= 0 || cf.y > H + 30) confetti.splice(i, 1);
+          }
+        }
+        drawGame();
+        if (state === "workshop") drawWorkshopPreview();
+
+        requestAnimationFrame(loop);
+      }
+
+      /* =========================================================
+         10. EVENTOS DE BOTONES, TÁCTILES Y TECLADO
+         ========================================================= */
+      function toggleMute() {
+        save.muted = !save.muted;
+        persistSave();
+        syncTopUI();
+      }
+
+      el.btnMuteGlobal.addEventListener("click", toggleMute);
+      el.btnMuteHud.addEventListener("click", toggleMute);
+      el.btnPlay.addEventListener("click", startGame);
+      el.btnOpenWorkshop.addEventListener("click", openWorkshop);
+      el.btnCloseWorkshop.addEventListener("click", openMenu);
+      el.btnOpenArcade.addEventListener("click", openArcade);
+      el.btnCloseArcade.addEventListener("click", openMenu);
+      el.btnStartMemory.addEventListener("click", startMemoryGame);
+      el.btnCloseMemory.addEventListener("click", openArcade);
+      el.btnResetMemory.addEventListener("click", startMemoryGame);
+      el.btnStartCatch.addEventListener("click", openCatchGame);
+      el.btnCloseCatch.addEventListener("click", openArcade);
+      el.btnStartCatchRound.addEventListener("click", startCatchRound);
+      el.btnStartSimon.addEventListener("click", openSimonGame);
+      el.btnCloseSimon.addEventListener("click", openArcade);
+      el.btnStartSimonRound.addEventListener("click", startSimonRound);
+      el.btnStartMath.addEventListener("click", openMathGame);
+      el.btnCloseMath.addEventListener("click", openArcade);
+      el.btnNextMath.addEventListener("click", startMathRound);
+      el.btnStartFight.addEventListener("click", openFightGame);
+      el.btnCloseFight.addEventListener("click", openArcade);
+      el.btnRestartFight.addEventListener("click", resetFight);
+      el.btnStartRace.addEventListener("click", openRaceGame);
+      el.btnCloseRace.addEventListener("click", openArcade);
+      el.btnStartRaceRound.addEventListener("click", startRaceRound);
+      el.btnRaceLeft.addEventListener("pointerdown", e => { e.preventDefault(); raceLane = Math.max(0, raceLane - 1); drawRaceFrame(); });
+      el.btnRaceRight.addEventListener("pointerdown", e => { e.preventDefault(); raceLane = Math.min(2, raceLane + 1); drawRaceFrame(); });
+      el.btnStartWhack.addEventListener("click", openWhackGame);
+      el.btnCloseWhack.addEventListener("click", openArcade);
+      el.btnStartWhackRound.addEventListener("click", startWhackRound);
+      el.btnStartColors.addEventListener("click", openColorsGame);
+      el.btnCloseColors.addEventListener("click", openArcade);
+      el.btnNextColors.addEventListener("click", startColorsRound);
+
+      el.btnPause.addEventListener("click", () => {
+        if (state !== "playing") return;
+        state = "paused";
+        input.shooting = false;
+        el.pauseScreen.classList.remove("hidden");
+      });
+      el.btnResume.addEventListener("click", () => {
+        state = "playing";
+        el.pauseScreen.classList.add("hidden");
+      });
+      el.btnRestartPause.addEventListener("click", startGame);
+      el.btnMenuPause.addEventListener("click", openMenu);
+
+      el.btnRetry.addEventListener("click", startGame);
+      el.btnGoWorkshop.addEventListener("click", openWorkshop);
+      el.btnGoMenu.addEventListener("click", openMenu);
+
+      // Táctiles + mouse para Saltar
+      const bindTap = (btn, onDown, onUp) => {
+        btn.addEventListener("pointerdown", e => {
+          e.preventDefault();
+          ensureAudio();
+          btn.classList.add("pressed");
+          onDown();
+        });
+        const release = () => {
+          btn.classList.remove("pressed");
+          if (onUp) onUp();
+        };
+        btn.addEventListener("pointerup", release);
+        btn.addEventListener("pointerleave", release);
+        btn.addEventListener("pointercancel", release);
+      };
+
+      bindTap(el.btnJump, () => doJump());
+      bindTap(el.btnShoot, () => { input.shooting = true; }, () => { input.shooting = false; });
+      bindTap(el.btnNitro, () => activateNitro());
+
+      // Teclado PC
+      window.addEventListener("keydown", e => {
+        if (state !== "playing") return;
+        if (e.code === "Space" || e.code === "ArrowUp" || e.code === "KeyW") {
+          e.preventDefault();
+          if (!e.repeat) doJump();
+        }
+        if (e.code === "KeyF" || e.code === "KeyX" || e.code === "Enter") {
+          input.shooting = true;
+        }
+        if (e.code === "ShiftLeft" || e.code === "ShiftRight") {
+          activateNitro();
+        }
+      });
+
+      window.addEventListener("keyup", e => {
+        if (e.code === "KeyF" || e.code === "KeyX" || e.code === "Enter") {
+          input.shooting = false;
+        }
+      });
+
+      // Inicialización
+      syncTopUI();
+      requestAnimationFrame(loop);
+    })();
+  </script>
+  <script>
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    }
+  </script>
+</body>
+</html>

@@ -1,3 +1,3 @@
-// Nombre de la memoria caché (actualizado a v3 para forzar la actualización)
-const CACHE_NAME = "roboforge-v3";
+// Nombre de la memoria caché (actualizado a v4 para forzar la actualización)
+const CACHE_NAME = "roboforge-v4";
 // ... existing code ...

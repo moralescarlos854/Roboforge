@@ -11,15 +11,15 @@
   "icons": [
     {
       "src": "icon-192.png.jpeg",
-      "sizes": "192x192",
+      "sizes": "any",
       "type": "image/jpeg",
       "purpose": "any"
     },
     {
       "src": "icon-512.png.jpeg",
-      "sizes": "512x512",
+      "sizes": "any",
       "type": "image/jpeg",
-      "purpose": "any"
+      "purpose": "any maskable"
     }
   ]
 }
